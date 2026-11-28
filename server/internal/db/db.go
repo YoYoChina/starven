@@ -4,6 +4,7 @@ import (
 	"context"
 	"embed"
 	"fmt"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -30,8 +31,26 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) error {
 	if err != nil {
 		return err
 	}
-	if _, err := pool.Exec(ctx, string(b)); err != nil {
-		return fmt.Errorf("执行建表: %w", err)
+	// pgx 默认走扩展协议，一条 prepare 不能塞多条语句；按分号拆成单条执行。
+	for _, raw := range strings.Split(string(b), ";") {
+		var kept []string
+		for _, line := range strings.Split(raw, "\n") {
+			if strings.HasPrefix(strings.TrimSpace(line), "--") {
+				continue
+			}
+			kept = append(kept, line)
+		}
+		q := strings.TrimSpace(strings.Join(kept, "\n"))
+		if q == "" {
+			continue
+		}
+		if _, err := pool.Exec(ctx, q); err != nil {
+			head := q
+			if len(head) > 80 {
+				head = head[:80]
+			}
+			return fmt.Errorf("执行建表: %w (语句: %s)", err, head)
+		}
 	}
 	return nil
 }
