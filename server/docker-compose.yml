@@ -52,7 +52,9 @@ services:
       minio:
         condition: service_started
     ports:
-      - "127.0.0.1:8080:8080"
+      # deploy.sh 会探测空闲端口并写入 .env 的 API_BIND（如 10.255.0.1:8081），
+      # 既不占用宿主已有服务，也让 nginx 容器能经网桥网关访问到 api。
+      - "${API_BIND:-127.0.0.1:8080}:8080"
 
 volumes:
   pgdata:
