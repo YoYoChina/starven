@@ -1,0 +1,76 @@
+name: Build Starven APK
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      server_base:
+        description: 后端地址
+        required: false
+        default: https://m.starven.cn
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Flutter version
+        run: flutter --version
+
+      # 仓库只提交 lib/ 与 pubspec.yaml。在临时目录生成平台壳再拷 android/，
+      # 绝不碰 lib/ 里的业务代码，也避免不同 Flutter 版本模板冲突。
+      - name: Generate Android scaffold
+        run: |
+          rm -rf /tmp/starven-scaffold
+          mkdir -p /tmp/starven-scaffold
+          cd /tmp/starven-scaffold
+          flutter create --platforms=android --org cn.starven --project-name starven app
+          rm -rf "${{ github.workspace }}/client/android"
+          cp -r app/android "${{ github.workspace }}/client/android"
+
+      # 加 INTERNET 权限、release 用 debug 签名（无需 keystore 即可安装）。
+      # 需要正式签名时按 README 配置 secrets。
+      - name: Patch Android config
+        run: python3 scripts/prepare_android.py
+
+      - name: Pub get
+        working-directory: client
+        run: flutter pub get
+
+      - name: Analyze
+        working-directory: client
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings || true
+
+      - name: Build release APK
+        working-directory: client
+        run: >
+          flutter build apk --release
+          --dart-define=STARVEN_BASE=${{ inputs.server_base || 'https://m.starven.cn' }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: starven-apk
+          path: client/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
+
+      - name: Attach to Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: client/build/app/outputs/flutter-apk/app-release.apk
+          generate_release_notes: true

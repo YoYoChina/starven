@@ -1,0 +1,167 @@
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- ── 账号 ───────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS users (
+    id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    starven_id   text NOT NULL UNIQUE,
+    nickname     text NOT NULL,
+    avatar       text NOT NULL DEFAULT '',
+    pass_hash    text NOT NULL,
+    theme_color  text NOT NULL DEFAULT '#E8B25C',
+    created_at   timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_users_nickname ON users USING gin (to_tsvector('simple', nickname));
+
+CREATE TABLE IF NOT EXISTS starven_id_history (
+    old_id          text PRIMARY KEY,
+    user_id         uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    protected_until timestamptz NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS devices (
+    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    model       text NOT NULL DEFAULT '',
+    last_ip     text NOT NULL DEFAULT '',
+    last_active timestamptz NOT NULL DEFAULT now(),
+    revoked     boolean NOT NULL DEFAULT false
+);
+
+CREATE TABLE IF NOT EXISTS friendships (
+    a          uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    b          uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    state      text NOT NULL DEFAULT 'pending',
+    circle_id  uuid,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (a, b)
+);
+
+CREATE TABLE IF NOT EXISTS circles (
+    id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    name         text NOT NULL,
+    invite_code  text NOT NULL UNIQUE,
+    member_count int NOT NULL DEFAULT 0,
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT circles_max_8 CHECK (member_count <= 8)
+);
+
+CREATE TABLE IF NOT EXISTS circle_members (
+    circle_id uuid NOT NULL REFERENCES circles(id) ON DELETE CASCADE,
+    user_id   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (circle_id, user_id)
+);
+
+-- ── 会话 ───────────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS conversations (
+    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    type       text NOT NULL DEFAULT 'group',
+    title      text NOT NULL,
+    last_seq   bigint NOT NULL DEFAULT 0,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS conv_members (
+    conv_id uuid NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    PRIMARY KEY (conv_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS messages (
+    id         bigserial PRIMARY KEY,
+    conv_id    uuid NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    seq        bigint NOT NULL,
+    sender     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type       text NOT NULL DEFAULT 'text',
+    payload    jsonb NOT NULL DEFAULT '{}'::jsonb,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (conv_id, seq)
+);
+CREATE INDEX IF NOT EXISTS idx_messages_conv_seq ON messages (conv_id, seq);
+
+-- ── 今日一问 / 被回应 ───────────────────────────────────
+CREATE TABLE IF NOT EXISTS questions (
+    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    q_date      date NOT NULL UNIQUE,
+    type        text NOT NULL DEFAULT 'binary',
+    title       text NOT NULL,
+    opt_a       text NOT NULL,
+    opt_b       text NOT NULL,
+    is_official boolean NOT NULL DEFAULT true,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS answers (
+    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    q_id       uuid NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+    user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    choice     text NOT NULL CHECK (choice IN ('A', 'B')),
+    remark     text NOT NULL DEFAULT '',
+    created_at timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (q_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_answers_q_choice ON answers (q_id, choice);
+
+CREATE TABLE IF NOT EXISTS notify_rules (
+    user_id     uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    same_enabled boolean NOT NULL DEFAULT true,
+    reply_enabled boolean NOT NULL DEFAULT true,
+    same_cap    int NOT NULL DEFAULT 2,
+    reply_cap   int NOT NULL DEFAULT 5,
+    quiet_start int NOT NULL DEFAULT 23,
+    quiet_end   int NOT NULL DEFAULT 8
+);
+
+CREATE TABLE IF NOT EXISTS notify_log (
+    id         bigserial PRIMARY KEY,
+    user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    category   text NOT NULL,
+    ref_key    text NOT NULL,
+    text       text NOT NULL,
+    pushed     boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_notify_user_cat ON notify_log (user_id, category, created_at);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_notify_dedup ON notify_log (user_id, ref_key, (created_at::date));
+
+-- ── 文件元数据（服务端不存字节） ─────────────────────────
+CREATE TABLE IF NOT EXISTS file_meta (
+    file_id     uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    sha256      text NOT NULL,
+    size_bytes  bigint NOT NULL,
+    mime        text NOT NULL DEFAULT '',
+    owner       uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    conv_id     uuid,
+    object_key  text NOT NULL,
+    ref_count   int NOT NULL DEFAULT 1,
+    expires_at  timestamptz,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_file_dedup ON file_meta (sha256, size_bytes);
+
+-- ── 占位表（P1/P2 使用） ────────────────────────────────
+CREATE TABLE IF NOT EXISTS posts (
+    id         uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    author     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body       text NOT NULL,
+    topic      text NOT NULL DEFAULT '',
+    visibility text NOT NULL DEFAULT 'public',
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS repos (
+    id                  uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    owner               uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name                text NOT NULL,
+    max_single_file_mb  int NOT NULL DEFAULT 25,
+    default_branch      text NOT NULL DEFAULT 'main',
+    created_at          timestamptz NOT NULL DEFAULT now(),
+    UNIQUE (owner, name)
+);
+
+CREATE TABLE IF NOT EXISTS activities (
+    id             uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    config_json    jsonb NOT NULL DEFAULT '{}'::jsonb,
+    halo_post_ref  text NOT NULL DEFAULT '',
+    state          text NOT NULL DEFAULT 'draft',
+    created_at     timestamptz NOT NULL DEFAULT now()
+);

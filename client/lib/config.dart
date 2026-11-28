@@ -1,0 +1,17 @@
+/// 服务器地址。打包时可用 --dart-define=STARVEN_BASE=https://xxx 覆盖。
+/// 默认指向现有官网同域，后端通过 Nginx 把 /api /ws 分流走。
+const String kBaseUrl = String.fromEnvironment(
+  'STARVEN_BASE',
+  defaultValue: 'https://m.starven.cn',
+);
+
+String get kApiBase => '$kBaseUrl/api';
+
+String get kWsUrl {
+  final u = kBaseUrl
+      .replaceFirst('https://', 'wss://')
+      .replaceFirst('http://', 'ws://');
+  return '$u/ws';
+}
+
+const String kAppName = '星湾';
