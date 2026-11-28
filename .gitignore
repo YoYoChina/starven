@@ -1,0 +1,25 @@
+# Flutter
+client/.dart_tool/
+client/.idea/
+client/build/
+client/.flutter-plugins
+client/.flutter-plugins-dependencies
+client/android/.gradle/
+client/android/local.properties
+client/android/app/debug.keystore
+*.iml
+
+# Go
+server/bin/
+server/*.log
+
+# 部署密钥（切勿提交）
+.env
+server/.env
+*.pem
+*.jks
+*.keystore
+
+# 系统
+.DS_Store
+Thumbs.db
