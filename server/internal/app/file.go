@@ -53,7 +53,6 @@ func (s *Server) handleTicket(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "请求格式不对")
 		return
 	}
-	uid := userID(r)
 	ctx := r.Context()
 
 	limit := s.currentQuotaMB(r) * 1024 * 1024
