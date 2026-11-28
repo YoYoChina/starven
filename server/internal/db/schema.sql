@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS users (
     theme_color  text NOT NULL DEFAULT '#E8B25C',
     created_at   timestamptz NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS idx_users_nickname ON users USING gin (to_tsvector('simple', nickname));
+-- CREATE INDEX IF NOT EXISTS idx_users_nickname ON users USING gin (to_tsvector('simple', nickname));
 
 CREATE TABLE IF NOT EXISTS starven_id_history (
     old_id          text PRIMARY KEY,
@@ -121,7 +121,7 @@ CREATE TABLE IF NOT EXISTS notify_log (
     created_at timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_notify_user_cat ON notify_log (user_id, category, created_at);
-CREATE UNIQUE INDEX IF NOT EXISTS idx_notify_dedup ON notify_log (user_id, ref_key, (created_at::date));
+-- CREATE UNIQUE INDEX IF NOT EXISTS idx_notify_dedup ON notify_log (user_id, ref_key, (created_at::date));
 
 -- ── 文件元数据（服务端不存字节） ─────────────────────────
 CREATE TABLE IF NOT EXISTS file_meta (
