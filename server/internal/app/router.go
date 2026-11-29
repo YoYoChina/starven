@@ -35,6 +35,14 @@ func (s *Server) Routes() http.Handler {
 			r.HandleFunc("/me/notify", s.handleNotifyRule)
 			r.Get("/users/search", s.handleUserSearch)
 
+			// P1：积分会员 / 每日签到 / 流星号 30 天一改 / 动态内容池
+			r.Get("/me/points", s.handlePoints)
+			r.Post("/me/checkin", s.handleCheckin)
+			r.Post("/me/member/redeem", s.handleRedeem)
+			r.Patch("/me/starven-id", s.handleChangeStarvenID)
+			r.Get("/feed", s.handleFeed)
+			r.Post("/feed/same", s.handleFeedSame)
+
 			r.Get("/conversations", s.handleConversations)
 			r.Get("/conversations/{id}/messages", s.handleHistory)
 

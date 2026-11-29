@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 星湾 App 服务端一键部署（阿里云 ECS 实测环境专用）
+# 流星 App 服务端一键部署（阿里云 ECS 实测环境专用）
+# 注意：已完成首次部署的环境不要重复跑本脚本，改用 README 的升级步骤。
 # 用法： bash server/deploy.sh
 # 覆盖： STARVEN_NGINX_CONF=/宿主/conf绝对路径 bash server/deploy.sh
 #

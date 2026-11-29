@@ -45,6 +45,8 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	}
 	c := &Client{s: s, userID: uid, conn: conn, send: make(chan []byte, 64)}
 	s.Hub.Add(c)
+	// 立刻告知客户端「已连上」，否则 App 要等 25 秒心跳才敢发消息
+	c.send <- []byte(`{"t":"hello","service":"starven"}`)
 	go c.writePump()
 	c.readPump()
 }

@@ -37,7 +37,7 @@ func (s *Server) Close(ctx context.Context) {
 // Placeholder 明确标记 P1/P2 模块尚未实现，避免误以为已经可用。
 func Placeholder(name string) map[string]any {
 	return map[string]any{
-		"error":  name + " 将在后续版本开放（当前仓库为 P0 骨架）",
+		"error":  name + " 将在后续批次开放（流星迭代版）",
 		"module": name,
 		"status": 501,
 	}

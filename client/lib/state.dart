@@ -1,6 +1,11 @@
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
+import 'scale.dart';
+
+/// 头像框预设（第一批先做本地外观，后续接 /me 同步到云端）。
+const List<String> kAvatarFrames = ['流金', '月白', '青岚', '绯樱', '无框'];
+const List<String> kAvatarEmojis = ['🌠', '🌙', '☄️', '🪐', '🎧', '📷', '🎬', '🍃'];
 
 class AppState extends ChangeNotifier {
   final Api api = Api();
@@ -13,9 +18,13 @@ class AppState extends ChangeNotifier {
   String? aiBaseUrl;
   String? aiKey;
   String? aiModel;
+
+  double uiScale = kDefaultUiScale;
+  String avatarEmoji = kAvatarEmojis.first;
+  String avatarFrame = kAvatarFrames.first;
+
   bool _ready = false;
   bool get ready => _ready;
-
   bool get loggedIn => token != null && token!.isNotEmpty;
 
   Future<void> restore() async {
@@ -27,6 +36,9 @@ class AppState extends ChangeNotifier {
     aiBaseUrl = sp.getString('ai_base');
     aiKey = sp.getString('ai_key');
     aiModel = sp.getString('ai_model');
+    uiScale = clampScale(sp.getDouble('ui_scale') ?? kDefaultUiScale);
+    avatarEmoji = sp.getString('avatar_emoji') ?? kAvatarEmojis.first;
+    avatarFrame = sp.getString('avatar_frame') ?? kAvatarFrames.first;
     api.token = token;
     _ready = true;
     if (loggedIn) socket.connect(token!);
@@ -39,6 +51,12 @@ class AppState extends ChangeNotifier {
     userId = u['id']?.toString();
     starvenId = u['starven_id']?.toString();
     nickname = u['nickname']?.toString();
+    avatarEmoji = (u['avatar_emoji']?.toString() ?? '').isNotEmpty
+        ? u['avatar_emoji'].toString()
+        : avatarEmoji;
+    avatarFrame = (u['avatar_frame']?.toString() ?? '').isNotEmpty
+        ? u['avatar_frame'].toString()
+        : avatarFrame;
     api.token = token;
     final sp = await SharedPreferences.getInstance();
     await sp.setString('token', token ?? '');
@@ -56,6 +74,29 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setUiScale(double v) async {
+    uiScale = clampScale(v);
+    final sp = await SharedPreferences.getInstance();
+    await sp.setDouble('ui_scale', uiScale);
+    notifyListeners();
+  }
+
+  Future<void> setAvatar({String? emoji, String? frame}) async {
+    if (emoji != null) avatarEmoji = emoji;
+    if (frame != null) avatarFrame = frame;
+    final sp = await SharedPreferences.getInstance();
+    if (emoji != null) await sp.setString('avatar_emoji', emoji);
+    if (frame != null) await sp.setString('avatar_frame', frame);
+    notifyListeners();
+  }
+
+  Future<void> setStarvenId(String id) async {
+    starvenId = id;
+    final sp = await SharedPreferences.getInstance();
+    await sp.setString('starven_id', id);
+    notifyListeners();
+  }
+
   Future<void> setAiConfig(String base, String key, String model) async {
     aiBaseUrl = base;
     aiKey = key;
@@ -66,6 +107,9 @@ class AppState extends ChangeNotifier {
     await sp.setString('ai_model', model);
     notifyListeners();
   }
+
+  /// 从后台回到前台时调：HTTP 下次请求自会重试，长连接这里立刻补。
+  void onResumed() => socket.reconnectIfNeeded();
 
   Future<void> logout() async {
     socket.disconnect();

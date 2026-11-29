@@ -34,6 +34,11 @@ func main() {
 	if err := db.Seed(ctx, pool); err != nil {
 		log.Fatal(err)
 	}
+	if err := db.SeedContent(ctx, pool); err != nil {
+		log.Printf("⚠ 种子内容灌入失败（不影响服务）: %v", err)
+	} else {
+		log.Println("✓ 官方种子内容已就绪")
+	}
 	log.Println("✓ PostgreSQL 已连接并完成建表")
 
 	rdb := redis.NewClient(&redis.Options{
@@ -83,7 +88,7 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("星湾后端已启动 :%s  (官网 Halo 由 Nginx 继续托管)", cfg.Port)
+		log.Printf("流星后端已启动 :%s  (官网 Halo 由 Nginx 继续托管)", cfg.Port)
 		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatal(err)
 		}

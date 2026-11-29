@@ -165,3 +165,54 @@ CREATE TABLE IF NOT EXISTS activities (
     state          text NOT NULL DEFAULT 'draft',
     created_at     timestamptz NOT NULL DEFAULT now()
 );
+
+-- ── P1：账号外观 / 流星号 30 天冷却 / 积分会员 / 动态 ─────────
+ALTER TABLE users ADD COLUMN IF NOT EXISTS starven_id_changed_at timestamptz;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_emoji text NOT NULL DEFAULT '';
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_frame text NOT NULL DEFAULT '';
+ALTER TABLE posts ADD COLUMN IF NOT EXISTS seed_key text;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_posts_seed_key ON posts (seed_key) WHERE seed_key IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS user_points (
+    user_id     uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    balance     int NOT NULL DEFAULT 0,
+    updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS point_logs (
+    id          bigserial PRIMARY KEY,
+    user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    delta       int NOT NULL,
+    reason      text NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_point_logs_user ON point_logs (user_id, created_at);
+
+CREATE TABLE IF NOT EXISTS signin_logs (
+    user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day        date NOT NULL,
+    gained     int NOT NULL DEFAULT 10,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, day)
+);
+
+CREATE TABLE IF NOT EXISTS memberships (
+    user_id     uuid PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    tier        text NOT NULL DEFAULT 'free',
+    expires_at  timestamptz,
+    updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS post_reactions (
+    post_id    uuid NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (post_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS official_topics (
+    id          int PRIMARY KEY DEFAULT 1,
+    title       text NOT NULL,
+    subtitle    text NOT NULL,
+    updated_at  timestamptz NOT NULL DEFAULT now()
+);

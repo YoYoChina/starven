@@ -46,6 +46,8 @@ ThemeData buildTheme() {
         borderSide: const BorderSide(color: SColors.gold, width: 1.4),
       ),
       hintStyle: const TextStyle(color: SColors.muted),
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
     ),
   );
 }

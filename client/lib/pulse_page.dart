@@ -68,6 +68,13 @@ class _PulsePageState extends State<PulsePage> {
           _busy = false;
         });
       }
+    } on NetException catch (e) {
+      if (mounted) {
+        setState(() {
+          _toast = e.message;
+          _busy = false;
+        });
+      }
     }
   }
 
@@ -89,6 +96,8 @@ class _PulsePageState extends State<PulsePage> {
       _load();
     } on ApiException catch (e) {
       if (mounted) setState(() => _toast = e.message);
+    } on NetException catch (e) {
+      if (mounted) setState(() => _toast = e.message);
     }
   }
 
@@ -97,6 +106,8 @@ class _PulsePageState extends State<PulsePage> {
       await widget.state.api.post('/pulse/cheer', {'answer_id': answerId});
       if (mounted) setState(() => _toast = '已经接住 TA 了');
     } on ApiException catch (e) {
+      if (mounted) setState(() => _toast = e.message);
+    } on NetException catch (e) {
       if (mounted) setState(() => _toast = e.message);
     }
   }
@@ -124,11 +135,21 @@ class _PulsePageState extends State<PulsePage> {
         ListView(
           padding: const EdgeInsets.fromLTRB(18, 24, 18, 120),
           children: [
-            const Text('今日一问',
-                style: TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w700,
-                    color: SColors.gold)),
+            Row(
+              children: [
+                IconButton(
+                  onPressed: () => Navigator.of(context).maybePop(),
+                  icon: const Icon(Icons.arrow_back_ios_new,
+                      size: 18, color: SColors.gold),
+                ),
+                const SizedBox(width: 4),
+                const Text('今日一问',
+                    style: TextStyle(
+                        fontSize: 23,
+                        fontWeight: FontWeight.w700,
+                        color: SColors.gold)),
+              ],
+            ),
             const SizedBox(height: 6),
             const Text('点一下就能发，点一下就能回',
                 style: TextStyle(fontSize: 12, color: SColors.muted)),

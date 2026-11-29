@@ -27,8 +27,14 @@ def patch_manifest() -> None:
             r"<application\s",
             '<application android:usesCleartextTraffic="true" ',
             text, count=1)
+    # 桌面/启动器显示名改为「流星」。包名 cn.starven 不动，保证覆盖升级。
+    if 'android:label="' in text:
+        text = re.sub(r'android:label="[^"]*"', 'android:label="流星"', text, count=1)
+    else:
+        text = re.sub(r"<application\s", '<application android:label="流星" ',
+                      text, count=1)
     MANIFEST.write_text(text, encoding="utf-8")
-    print("✓ AndroidManifest.xml: INTERNET 权限 / cleartext")
+    print("✓ AndroidManifest.xml: INTERNET 权限 / cleartext / 应用名 流星")
 
 
 def patch_gradle() -> None:

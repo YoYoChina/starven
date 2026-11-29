@@ -4,6 +4,8 @@ import 'api.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'glass.dart';
+import 'brand.dart';
+import 'scale.dart';
 
 class ChatPage extends StatefulWidget {
   final AppState state;
@@ -15,12 +17,13 @@ class ChatPage extends StatefulWidget {
 
 class _ChatPageState extends State<ChatPage> {
   String? _convId;
-  String _title = '星湾小圈';
+  String _title = kBrandCircle;
   final List<Map<String, dynamic>> _msgs = [];
   final _ctrl = TextEditingController();
   final _scroll = ScrollController();
   StreamSubscription<Map<String, dynamic>>? _sub;
   bool _offline = false;
+  bool _loaded = false;
 
   @override
   void initState() {
@@ -28,11 +31,15 @@ class _ChatPageState extends State<ChatPage> {
     _init();
     _sub = widget.state.socket.stream.listen((m) {
       if (!mounted) return;
-      if (m['t'] == 'offline') {
+      final t = m['t']?.toString();
+      if (t == 'offline') {
         setState(() => _offline = true);
-      } else if (m['t'] == 'msg' && m['conv_id']?.toString() == _convId) {
-        setState(() => _msgs.add(m));
-        _jump();
+      } else if (t == 'online') {
+        setState(() => _offline = false);
+        // 断线期间可能漏了消息，回来重新拉一次历史，不重进 App
+        if (_convId != null) _refreshHistory(_convId!);
+      } else if (t == 'msg' && m['conv_id']?.toString() == _convId) {
+        _appendIfMissing(m);
       }
     });
   }
@@ -46,24 +53,48 @@ class _ChatPageState extends State<ChatPage> {
   }
 
   Future<void> _init() async {
+    await _loadConversations();
+  }
+
+  Future<void> _loadConversations() async {
     try {
       final list = await widget.state.api.get('/conversations');
       final items = list is List ? list : (list['items'] as List? ?? []);
       if (items.isEmpty) return;
       final c = items.first as Map<String, dynamic>;
       final id = c['id'].toString();
-      final history = await widget.state.api.get('/conversations/$id/messages');
-      final hs = history is List ? history : (history['items'] as List? ?? []);
       if (!mounted) return;
       setState(() {
         _convId = id;
         _title = c['title']?.toString() ?? _title;
-        _msgs.addAll(hs.cast<Map<String, dynamic>>());
+      });
+      await _refreshHistory(id);
+    } on ApiException catch (_) {
+      // 会话还没建好时静默，等后端 seed
+    } on NetException catch (_) {}
+  }
+
+  Future<void> _refreshHistory(String id) async {
+    try {
+      final history = await widget.state.api.get('/conversations/$id/messages');
+      final hs = history is List ? history : (history['items'] as List? ?? []);
+      if (!mounted) return;
+      setState(() {
+        _msgs
+          ..clear()
+          ..addAll(hs.cast<Map<String, dynamic>>());
+        _loaded = true;
       });
       _jump();
     } on ApiException catch (_) {
-      // 会话还没建好时静默，等后端 seed
-    }
+    } on NetException catch (_) {}
+  }
+
+  void _appendIfMissing(Map<String, dynamic> m) {
+    final seq = m['seq']?.toString();
+    if (seq != null && _msgs.any((x) => x['seq']?.toString() == seq)) return;
+    setState(() => _msgs.add(m));
+    _jump();
   }
 
   void _jump() {
@@ -81,76 +112,101 @@ class _ChatPageState extends State<ChatPage> {
   void _send() {
     final text = _ctrl.text.trim();
     if (text.isEmpty || _convId == null) return;
-    widget.state.socket.send({
+    final ok = widget.state.socket.send({
       't': 'msg',
       'conv_id': _convId,
       'content': text,
     });
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('正在重连，消息暂未发出，连上后请再发一次'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
     _ctrl.clear();
   }
 
   @override
   Widget build(BuildContext context) {
-    final me = widget.state.userId;
+    final k = widget.state.uiScale;
+    final s = widget.state;
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(18, 20, 18, 6),
+          padding: EdgeInsets.fromLTRB(sc(18, k), sc(20, k), sc(18, k), sc(6, k)),
           child: Row(
             children: [
-              const Icon(Icons.forum_outlined,
-                  color: SColors.gold, size: 20),
-              const SizedBox(width: 10),
+              Icon(Icons.forum_outlined,
+                  color: SColors.gold, size: sc(19, k)),
+              SizedBox(width: sc(10, k)),
               Text(_title,
-                  style: const TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.w700)),
+                  style: TextStyle(
+                      fontSize: sc(19, k), fontWeight: FontWeight.w700)),
               const Spacer(),
               if (_offline)
-                const Text('重连中…',
-                    style: TextStyle(fontSize: 11, color: SColors.danger)),
+                Text('重连中…',
+                    style: TextStyle(
+                        fontSize: sc(11, k), color: SColors.danger)),
             ],
           ),
         ),
         Expanded(
           child: _msgs.isEmpty
-              ? const Center(
-                  child: Text('还没有消息，说点什么吧',
-                      style: TextStyle(color: SColors.muted, fontSize: 13)),
+              ? Center(
+                  child: Text(
+                    _loaded ? '还没有消息，说点什么吧' : '正在加载会话…',
+                    style: TextStyle(
+                        color: SColors.muted, fontSize: sc(12.5, k)),
+                  ),
                 )
               : ListView.builder(
                   controller: _scroll,
-                  padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
+                  padding:
+                      EdgeInsets.fromLTRB(sc(18, k), sc(12, k), sc(18, k), sc(12, k)),
                   itemCount: _msgs.length,
                   itemBuilder: (_, i) {
                     final m = _msgs[i];
-                    final mine = m['sender']?.toString() == me;
+                    final mine = m['sender']?.toString() == s.userId;
+                    final rawName = m['sender_name']?.toString() ?? '';
+                    // 每条消息都显示昵称，自己那条标「我 ·」
+                    final name = rawName.isNotEmpty
+                        ? (mine ? '我 · $rawName' : rawName)
+                        : (mine ? '我 · ${s.nickname ?? '我'}' : '伙伴');
                     return Align(
                       alignment: mine
                           ? Alignment.centerRight
                           : Alignment.centerLeft,
                       child: Container(
-                        margin: const EdgeInsets.only(bottom: 10),
+                        margin: EdgeInsets.only(bottom: sc(10, k)),
                         constraints: BoxConstraints(
                             maxWidth:
-                                MediaQuery.of(context).size.width * 0.72),
+                                MediaQuery.of(context).size.width * 0.76),
                         child: GlassBox(
-                          radius: 18,
+                          radius: sc(18, k),
                           blur: 12,
                           tint: mine ? SColors.gold : null,
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 14, vertical: 11),
+                          padding: EdgeInsets.symmetric(
+                              horizontal: sc(14, k), vertical: sc(10, k)),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              if (!mine)
-                                Text(
-                                  m['sender_name']?.toString() ?? '伙伴',
-                                  style: const TextStyle(
-                                      fontSize: 11, color: SColors.gold),
-                                ),
+                              Text(
+                                name,
+                                style: TextStyle(
+                                    fontSize: sc(10.5, k),
+                                    color: mine
+                                        ? SColors.bg
+                                        : SColors.gold,
+                                    fontWeight: FontWeight.w600),
+                              ),
+                              SizedBox(height: sc(3, k)),
                               Text(
                                 m['content']?.toString() ?? '',
-                                style: const TextStyle(fontSize: 14, height: 1.4),
+                                style: TextStyle(
+                                    fontSize: sc(13.5, k), height: 1.4),
                               ),
                             ],
                           ),
@@ -161,10 +217,11 @@ class _ChatPageState extends State<ChatPage> {
                 ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(14, 6, 14, 10),
+          padding: EdgeInsets.fromLTRB(sc(14, k), sc(6, k), sc(14, k), sc(8, k)),
           child: GlassBox(
-            radius: 20,
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            radius: sc(20, k),
+            padding: EdgeInsets.symmetric(
+                horizontal: sc(8, k), vertical: sc(3, k)),
             child: Row(
               children: [
                 Expanded(
@@ -183,7 +240,8 @@ class _ChatPageState extends State<ChatPage> {
                 ),
                 IconButton(
                   onPressed: _send,
-                  icon: const Icon(Icons.send_rounded, color: SColors.gold),
+                  icon: Icon(Icons.send_rounded,
+                      size: sc(20, k), color: SColors.gold),
                 ),
               ],
             ),
