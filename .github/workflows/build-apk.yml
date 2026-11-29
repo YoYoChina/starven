@@ -45,13 +45,27 @@ jobs:
           rm -rf "${{ github.workspace }}/client/android"
           cp -r app/android "${{ github.workspace }}/client/android"
 
-      # 加 INTERNET / 录音 / 选图权限、minSdk 23、release 用 debug 签名。
-      - name: Patch Android config
-        run: python3 scripts/prepare_android.py
-
+      # 顺序很关键：必须先 pub get 把插件解压到 pub-cache，
+      # 再运行 prepare_android.py 去改插件里的 compileSdk。
+      # 之前补丁跑在 pub get 之前，等于没打，Gradle 一直报 android-34。
       - name: Pub get
         working-directory: client
         run: flutter pub get
+
+      - name: Patch Android config
+        shell: bash
+        run: |
+          # 用 flutter 自己的 pub-cache 路径，保证改的就是刚下载的那些插件
+          export PUB_CACHE="$(flutter pub cache dir | tail -1)"
+          echo "PUB_CACHE=$PUB_CACHE"
+          python3 scripts/prepare_android.py
+
+      - name: Verify plugin compileSdk
+        shell: bash
+        run: |
+          export PUB_CACHE="$(flutter pub cache dir | tail -1)"
+          echo "--- 插件 compileSdk 检查 ---"
+          python3 scripts/prepare_android.py --verify || true
 
       - name: Analyze
         working-directory: client
@@ -73,16 +87,20 @@ jobs:
         shell: bash
         run: |
           mkdir -p ci-logs
-          if [ -f /tmp/starven-build.log ]; then
-            cp /tmp/starven-build.log ci-logs/build.log
-          else
-            echo "build step produced no log" > ci-logs/build.log
-          fi
+          {
+            echo "run_id=${{ github.run_id }} ref=${{ github.ref }} sha=${{ github.sha }}"
+            echo "----------------------------------------"
+            if [ -f /tmp/starven-build.log ]; then
+              cat /tmp/starven-build.log
+            else
+              echo "build step produced no log"
+            fi
+          } > ci-logs/build.log
           git config user.email "ci@starven.cn"
           git config user.name "starven-ci"
           git checkout -B ci-logs
           git add -f ci-logs/build.log
-          git commit -m "ci: build log for ${{ github.sha }}" || true
+          git commit -m "ci: build log for ${{ github.run_id }}" || true
           git push -f origin ci-logs || true
 
       - uses: actions/upload-artifact@v4
