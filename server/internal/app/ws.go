@@ -230,10 +230,11 @@ func (c *Client) onMessage(f map[string]any) {
 		c.userID).Scan(&nick); err != nil && err != pgx.ErrNoRows {
 		log.Printf("查昵称: %v", err)
 	}
+	avatar := s.userAvatarURL(ctx, c.userID)
 
 	s.broadcastConv(ctx, convID, map[string]any{
 		"t": "msg", "conv_id": convID, "seq": seq,
-		"sender": c.userID, "sender_name": nick,
+		"sender": c.userID, "sender_name": nick, "sender_avatar": avatar,
 		"type": mtype, "payload": payload, "content": content,
 		"reply_to": replyTo, "file_id": fileID,
 		"created_at": time.Now().Format(time.RFC3339),

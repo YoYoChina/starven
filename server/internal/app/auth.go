@@ -391,7 +391,8 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := s.Pool.Query(r.Context(), `
-		SELECT m.seq, m.sender::text, u.nickname, m.type, m.payload::text,
+		SELECT m.seq, m.sender::text, u.nickname, COALESCE(u.avatar, ''),
+		       m.type, m.payload::text,
 		       m.recalled, COALESCE(m.reply_to, 0), COALESCE(m.file_id, ''), m.created_at
 		FROM messages m JOIN users u ON u.id = m.sender
 		WHERE m.conv_id=$1 ORDER BY m.seq DESC LIMIT 100`, convID)
@@ -403,18 +404,22 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 	items := []map[string]any{}
 	for rows.Next() {
 		var seq, replyTo int64
-		var sender, nick, mtype, payload, fileID string
+		var sender, nick, avatarFile, mtype, payload, fileID string
 		var recalled bool
 		var ts time.Time
-		_ = rows.Scan(&seq, &sender, &nick, &mtype, &payload,
+		_ = rows.Scan(&seq, &sender, &nick, &avatarFile, &mtype, &payload,
 			&recalled, &replyTo, &fileID, &ts)
 		var p map[string]any
 		if json.Unmarshal([]byte(payload), &p) != nil {
 			p = map[string]any{}
 		}
+		var avatar string
+		if avatarFile != "" {
+			avatar = s.userAvatarURL(r.Context(), sender)
+		}
 		items = append([]map[string]any{{
 			"t": "msg", "conv_id": convID, "seq": seq,
-			"sender": sender, "sender_name": nick,
+			"sender": sender, "sender_name": nick, "sender_avatar": avatar,
 			"type": mtype, "payload": p,
 			"content": p["content"],
 			"recalled": recalled, "reply_to": replyTo, "file_id": fileID,

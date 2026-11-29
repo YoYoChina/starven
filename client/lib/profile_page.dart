@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'api.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -149,7 +150,7 @@ class _ProfilePageState extends State<ProfilePage> {
       if (x == null || !mounted) return;
       setState(() => _uploadingAvatar = true);
       final url = await AvatarUploader.uploadAndBind(widget.state.api, x.path);
-      await widget.state.setAvatar(url: url.isEmpty ? null : url);
+      await widget.state.setAvatar(url: url);
       if (mounted) _toast('头像已更新');
     } catch (e) {
       if (mounted) _toast('头像上传失败：$e');

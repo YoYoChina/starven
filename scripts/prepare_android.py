@@ -60,6 +60,30 @@ def _write(path: Path, text: str) -> None:
         path.write_text(text, encoding="utf-8")
 
 
+
+def add_desugaring(text: str, kts: bool) -> str:
+    """flutter_local_notifications 17.x 要求开启 core library desugaring。"""
+    if "coreLibraryDesugaringEnabled" not in text:
+        line = ("        isCoreLibraryDesugaringEnabled = true\n" if kts
+                else "        coreLibraryDesugaringEnabled true\n")
+        if re.search(r"compileOptions\s*\{", text):
+            text = re.sub(r"(compileOptions\s*\{\s*\n)", r"\1" + line, text, count=1)
+        else:
+            block = ("    compileOptions {\n" + line +
+                     "        sourceCompatibility JavaVersion.VERSION_1_8\n"
+                     "        targetCompatibility JavaVersion.VERSION_1_8\n    }\n")
+            if kts:
+                block = ("    compileOptions {\n" + line +
+                         "        sourceCompatibility = JavaVersion.VERSION_1_8\n"
+                         "        targetCompatibility = JavaVersion.VERSION_1_8\n    }\n")
+            text = re.sub(r"(android\s*\{\s*\n)", r"\1" + block, text, count=1)
+    if "desugar_jdk_libs" not in text:
+        dep = ('coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")' if kts
+               else "coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'")
+        text = text.rstrip() + "\n\ndependencies {\n    " + dep + "\n}\n"
+    return text
+
+
 def patch_manifest() -> None:
     if not MANIFEST.exists():
         sys.exit(f"找不到 {MANIFEST}，请先运行 flutter create --platforms=android .")
@@ -123,8 +147,9 @@ def patch_gradle() -> None:
                     r"\1\n            signingConfig signingConfigs.debug",
                     text, count=1)
 
+        text = add_desugaring(text, name.endswith('.kts'))
         _write(g, text)
-        print(f"✓ {name}: compileSdk 36 / minSdk 23 / release 使用 debug 签名")
+        print(f"✓ {name}: compileSdk 36 / minSdk 23 / desugaring / debug 签名")
 
     if not found:
         sys.exit(f"找不到 {APP}/build.gradle(.kts)，请先生成 Android 平台壳")
