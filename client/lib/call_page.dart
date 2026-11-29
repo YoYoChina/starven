@@ -25,7 +25,7 @@ abstract class CallTransport {
 class SignalingOnlyTransport implements CallTransport {
   bool _muted = false;
   @override
-  String get label = '信令已连接 · 媒体层待接入';
+  String get label => '信令已连接 · 媒体层待接入';
 
   @override
   Future<void> start({

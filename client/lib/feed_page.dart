@@ -27,6 +27,12 @@ class _FeedPageState extends State<FeedPage> {
   bool _busy = true;
   String? _error;
 
+  // 轻度共创：投票选下周主线
+  List<dynamic> _pollItems = [];
+  String _myVote = '';
+  int _pollTotal = 0;
+  final _nominateCtrl = TextEditingController();
+
   // 运营兜底：后端没配话题时也不至于空着
   static const _fallbackTopic = '本周主线 · 你最近在为谁留一盏灯？';
   static const _fallbackSub = '写一句就够，同频的人会看见';
@@ -35,6 +41,62 @@ class _FeedPageState extends State<FeedPage> {
   void initState() {
     super.initState();
     _load();
+    _loadPoll();
+  }
+
+  @override
+  void dispose() {
+    _nominateCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadPoll() async {
+    try {
+      final r = await widget.state.api.get('/topics/poll')
+          as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
+        _pollItems = r['items'] as List? ?? [];
+        _myVote = r['my_vote']?.toString() ?? '';
+        _pollTotal = (r['total'] ?? 0) as int;
+      });
+    } on ApiException catch (_) {
+    } on NetException catch (_) {}
+  }
+
+  Future<void> _vote(String id) async {
+    try {
+      final r = await widget.state.api.post('/topics/vote', {'option_id': id})
+          as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
+        _pollItems = r['items'] as List? ?? _pollItems;
+        _myVote = r['my_vote']?.toString() ?? id;
+        _pollTotal = (r['total'] ?? 0) as int;
+      });
+      _toast('已投给这个话题，+2 积分');
+    } on ApiException catch (e) {
+      _toast(e.message);
+    } on NetException catch (e) {
+      _toast(e.message);
+    }
+  }
+
+  Future<void> _nominate() async {
+    final v = _nominateCtrl.text.trim();
+    if (v.length < 4) {
+      _toast('话题写 4 个字以上');
+      return;
+    }
+    try {
+      await widget.state.api.post('/topics/nominate', {'title': v});
+      _nominateCtrl.clear();
+      _toast('提名成功，+3 积分');
+    } on ApiException catch (e) {
+      _toast(e.message);
+    } on NetException catch (e) {
+      _toast(e.message);
+    }
   }
 
   Future<void> _load() async {
@@ -88,6 +150,115 @@ class _FeedPageState extends State<FeedPage> {
     }
   }
 
+  Widget _pollCard(double k) {
+    if (_pollItems.isEmpty) return const SizedBox.shrink();
+    return GlassBox(
+      padding: EdgeInsets.all(sc(16, k)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('下周主线你来定',
+                  style: TextStyle(
+                      fontSize: sc(13.5, k),
+                      fontWeight: FontWeight.w700,
+                      color: SColors.gold)),
+              const Spacer(),
+              Text('$_pollTotal 人已投',
+                  style: TextStyle(
+                      fontSize: sc(10, k), color: SColors.muted)),
+            ],
+          ),
+          SizedBox(height: sc(4, k)),
+          Text('每周票数最高的候选会成为下周运营话题',
+              style: TextStyle(
+                  fontSize: sc(10, k), color: SColors.muted)),
+          SizedBox(height: sc(10, k)),
+          ..._pollItems.map((raw) {
+            final m = raw as Map<String, dynamic>;
+            final id = m['id']?.toString() ?? '';
+            final votes = (m['votes'] ?? 0) as int;
+            final picked = _myVote == id;
+            final pct = _pollTotal == 0 ? 0.0 : votes / _pollTotal;
+            return Padding(
+              padding: EdgeInsets.only(bottom: sc(7, k)),
+              child: GestureDetector(
+                onTap: () => _vote(id),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                      horizontal: sc(11, k), vertical: sc(9, k)),
+                  decoration: BoxDecoration(
+                    color: picked
+                        ? SColors.gold.withValues(alpha: 0.14)
+                        : Colors.white.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: picked
+                          ? SColors.gold
+                          : Colors.white.withValues(alpha: 0.10),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(m['title']?.toString() ?? '',
+                                style: TextStyle(fontSize: sc(11.5, k))),
+                          ),
+                          Text('$votes',
+                              style: TextStyle(
+                                  fontSize: sc(10, k),
+                                  color: SColors.gold)),
+                        ],
+                      ),
+                      SizedBox(height: sc(5, k)),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: pct,
+                          minHeight: 4,
+                          backgroundColor:
+                              SColors.goldDim.withValues(alpha: 0.3),
+                          valueColor:
+                              const AlwaysStoppedAnimation(SColors.gold),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+          Row(
+            children: [
+              Expanded(
+                child: TextField(
+                  controller: _nominateCtrl,
+                  maxLength: 40,
+                  decoration: const InputDecoration(
+                    hintText: '提名一个你关心的话题',
+                    counterText: '',
+                    contentPadding:
+                        EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  ),
+                ),
+              ),
+              SizedBox(width: sc(8, k)),
+              TextButton(
+                onPressed: _nominate,
+                child: const Text('提名 +3',
+                    style: TextStyle(color: SColors.gold)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   void _toast(String s) => ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(s), duration: const Duration(seconds: 2)),
       );
@@ -137,6 +308,8 @@ class _FeedPageState extends State<FeedPage> {
               ],
             ),
           ),
+          SizedBox(height: sc(12, k)),
+          _pollCard(k),
           SizedBox(height: sc(12, k)),
 
           // ── 今日一问：收进功能区，但一眼看得到 ──

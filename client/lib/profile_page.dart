@@ -6,6 +6,7 @@ import 'theme.dart';
 import 'glass.dart';
 import 'brand.dart';
 import 'scale.dart';
+import 'member_page.dart';
 
 class ProfilePage extends StatefulWidget {
   final AppState state;
@@ -327,7 +328,23 @@ class _ProfilePageState extends State<ProfilePage> {
               Text('积分可兑换会员 · 基础会员 300 / 高级会员 900',
                   style: TextStyle(
                       fontSize: sc(10.5, k), color: SColors.muted)),
-              SizedBox(height: sc(10, k)),
+              SizedBox(height: sc(4, k)),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => MemberPage(state: widget.state),
+                    ),
+                  ),
+                  icon: const Icon(Icons.workspace_premium_outlined,
+                      size: 16, color: SColors.gold),
+                  label: const Text('会员中心 · 徽章 / 流水 / 权益',
+                      style: TextStyle(
+                          fontSize: 11.5, color: SColors.gold)),
+                ),
+              ),
+              SizedBox(height: sc(6, k)),
               Row(
                 children: [
                   Expanded(

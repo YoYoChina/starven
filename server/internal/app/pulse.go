@@ -131,6 +131,8 @@ func (s *Server) handleAnswer(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	_, _ = s.grantPoints(ctx, uid, 2, "答今日一问", "answer", 1)
+
 	a, b := s.counts(ctx, in.QID)
 	same := a
 	if in.Choice == "B" {

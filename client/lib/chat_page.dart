@@ -3,9 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:record/record.dart';
 import 'package:audioplayers/audioplayers.dart';
-import 'package:path_provider/path_provider.dart';
 import 'api.dart';
 import 'state.dart';
 import 'theme.dart';
@@ -43,13 +41,11 @@ class _ChatPageState extends State<ChatPage> {
   late final MediaUploader _uploader;
   late final LiveFileTransfer _transfer;
   late final IncomingFiles _incoming;
-  final AudioRecorder _recorder = AudioRecorder();
   final AudioPlayer _player = AudioPlayer();
 
   bool _offline = false;
   bool _loaded = false;
   bool _emoji = false;
-  bool _recording = false;
   bool _uploading = false;
   String? _error;
   int? _replyTo;
@@ -85,7 +81,6 @@ class _ChatPageState extends State<ChatPage> {
     _tick?.cancel();
     _ctrl.dispose();
     _scroll.dispose();
-    _recorder.dispose();
     _player.dispose();
     super.dispose();
   }
@@ -280,34 +275,11 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
-  // ── 语音消息（按住说话）────────────────────────────────
-  Future<void> _startRecord() async {
+  // ── 语音消息：选本地音频文件发送（录音插件见 pubspec 说明）──
+  Future<void> _pickVoiceFile() async {
     try {
-      if (!await _recorder.hasPermission()) {
-        _toast('需要先允许录音权限');
-        return;
-      }
-      final dir = await getTemporaryDirectory();
-      final path =
-          '${dir.path}/voice_${DateTime.now().millisecondsSinceEpoch}.m4a';
-      await _recorder.start(
-        RecordConfig(encoder: AudioEncoder.aacLc),
-        path: path,
-      );
-      if (mounted) setState(() => _recording = true);
-    } catch (e) {
-      _toast('录音启动失败：$e');
-    }
-  }
-
-  Future<void> _stopRecord() async {
-    if (!_recording) return;
-    try {
-      final path = await _recorder.stop();
-      if (mounted) setState(() {
-        _recording = false;
-        _uploading = true;
-      });
+      final r = await FilePicker.platform.pickFiles(type: FileType.audio);
+      final path = r?.files.single.path;
       if (path == null) return;
       final f = File(path);
       final size = await f.length();
@@ -315,6 +287,7 @@ class _ChatPageState extends State<ChatPage> {
         _toast('语音不能超过 5MB');
         return;
       }
+      if (mounted) setState(() => _uploading = true);
       final fid = await _uploader.upload(f, widget.convId,
           mime: 'audio/mp4');
       _sendMedia({
@@ -332,10 +305,7 @@ class _ChatPageState extends State<ChatPage> {
     } catch (e) {
       _toast('语音发送失败：$e');
     } finally {
-      if (mounted) setState(() {
-        _recording = false;
-        _uploading = false;
-      });
+      if (mounted) setState(() => _uploading = false);
     }
   }
 
@@ -422,6 +392,8 @@ class _ChatPageState extends State<ChatPage> {
                   '发图片（≤5MB）', () => _pickImage(ImageSource.gallery)),
               _sheetItem(sheetCtx, k, Icons.photo_camera_outlined, '拍一张',
                   () => _pickImage(ImageSource.camera)),
+              _sheetItem(sheetCtx, k, Icons.mic_none_outlined,
+                  '发语音文件（≤5MB）', _pickVoiceFile),
               _sheetItem(sheetCtx, k, Icons.bolt_outlined,
                   '实时传文件（不占服务器）', _pickLiveFile),
               _sheetItem(sheetCtx, k, Icons.call_outlined,
@@ -914,21 +886,16 @@ class _ChatPageState extends State<ChatPage> {
                     size: sc(20, k), color: SColors.muted),
               ),
               Expanded(
-                child: GestureDetector(
-                  onLongPressStart: (_) => _startRecord(),
-                  onLongPressEnd: (_) => _stopRecord(),
-                  child: TextField(
-                    controller: _ctrl,
-                    onSubmitted: (_) => _sendText(),
-                    decoration: InputDecoration(
-                      hintText: _recording ? '松开发送语音…' : '发条消息…',
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      fillColor: Colors.transparent,
-                      contentPadding:
-                          const EdgeInsets.symmetric(horizontal: 8),
-                    ),
+                child: TextField(
+                  controller: _ctrl,
+                  onSubmitted: (_) => _sendText(),
+                  decoration: const InputDecoration(
+                    hintText: '发条消息…（语音在 + 里）',
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    fillColor: Colors.transparent,
+                    contentPadding: EdgeInsets.symmetric(horizontal: 8),
                   ),
                 ),
               ),

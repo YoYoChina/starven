@@ -86,5 +86,6 @@ func (s *Server) handleFeedSame(w http.ResponseWriter, r *http.Request) {
 	var n int
 	_ = s.Pool.QueryRow(ctx,
 		`SELECT count(*) FROM post_reactions WHERE post_id=$1`, in.PostID).Scan(&n)
+	_, _ = s.grantPoints(ctx, uid, 1, "也想要同款", "same", 5)
 	writeJSON(w, 200, map[string]any{"post_id": in.PostID, "same_count": n})
 }

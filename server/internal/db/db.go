@@ -85,6 +85,16 @@ func Seed(ctx context.Context, pool *pgxpool.Pool) error {
 		ON CONFLICT (id) DO NOTHING`); err != nil {
 		return fmt.Errorf("创建运营话题: %w", err)
 	}
+	// 下期话题候选，供轻度共创投票；重复启动不覆盖已有票数
+	if _, err := pool.Exec(ctx, `
+		INSERT INTO topic_options (id, title) VALUES
+		  ('t1', '深夜里最舍不得删的一条消息'),
+		  ('t2', '你和某个人是怎么自然聊起来的'),
+		  ('t3', '今年最想和搭子一起做的一件小事'),
+		  ('t4', '有没有一个地方，你一去就松下来')
+		ON CONFLICT (id) DO NOTHING`); err != nil {
+		return fmt.Errorf("创建话题候选: %w", err)
+	}
 	return nil
 }
 

@@ -250,3 +250,42 @@ CREATE TABLE IF NOT EXISTS call_members (
     joined_at  timestamptz NOT NULL DEFAULT now(),
     PRIMARY KEY (room_id, user_id)
 );
+
+-- ── P3：积分任务 / 会员记录 / 徽章 / 话题共创 ───────────────
+-- 每日任务去重：同一天同一类行为最多给几次分，防刷
+CREATE TABLE IF NOT EXISTS point_tasks (
+    user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day        date NOT NULL,
+    task       text NOT NULL,
+    times      int NOT NULL DEFAULT 0,
+    PRIMARY KEY (user_id, day, task)
+);
+
+CREATE TABLE IF NOT EXISTS member_history (
+    id          bigserial PRIMARY KEY,
+    user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    tier        text NOT NULL,
+    cost        int NOT NULL,
+    expires_at  timestamptz NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS topic_votes (
+    user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    option_id  text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id)
+);
+
+CREATE TABLE IF NOT EXISTS topic_options (
+    id      text PRIMARY KEY,
+    title   text NOT NULL,
+    active  boolean NOT NULL DEFAULT true
+);
+
+CREATE TABLE IF NOT EXISTS topic_nominations (
+    id          bigserial PRIMARY KEY,
+    user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title       text NOT NULL,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);

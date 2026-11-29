@@ -43,6 +43,15 @@ func (s *Server) Routes() http.Handler {
 			r.Get("/feed", s.handleFeed)
 			r.Post("/feed/same", s.handleFeedSame)
 
+			// P3：积分任务 / 连签 / 徽章 / 会员记录 / 轻度共创
+			r.Get("/me/points/logs", s.handlePointLogs)
+			r.Get("/me/streak", s.handleStreak)
+			r.Get("/me/badges", s.handleBadges)
+			r.Get("/me/member/history", s.handleMemberHistory)
+			r.Get("/topics/poll", s.handleTopicPoll)
+			r.Post("/topics/vote", s.handleTopicVote)
+			r.Post("/topics/nominate", s.handleTopicNominate)
+
 			r.Get("/conversations", s.handleConversations)
 			r.Get("/conversations/{id}/messages", s.handleHistory)
 

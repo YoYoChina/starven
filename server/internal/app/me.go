@@ -52,10 +52,29 @@ func (s *Server) handlePoints(w http.ResponseWriter, r *http.Request) {
 		FROM users WHERE id=$1 AND starven_id_changed_at IS NOT NULL`,
 		uid).Scan(&next)
 
+	var tierExpire string
+	_ = s.Pool.QueryRow(ctx, `
+		SELECT COALESCE(expires_at::text, '') FROM memberships WHERE user_id=$1`,
+		uid).Scan(&tierExpire)
+
+	var streak int
+	_ = s.Pool.QueryRow(ctx, `
+		WITH d AS (
+		  SELECT day, day - (row_number() OVER (ORDER BY day))::int AS grp
+		  FROM signin_logs WHERE user_id=$1
+		), g AS (SELECT grp, count(*)::int AS n, max(day) AS last_day
+		         FROM d GROUP BY grp)
+		SELECT COALESCE((SELECT n FROM g WHERE last_day >= current_date - 1
+		                 ORDER BY last_day DESC LIMIT 1), 0)`, uid).Scan(&streak)
+
 	writeJSON(w, 200, map[string]any{
 		"points":            balance,
 		"tier":              tier,
 		"checked_in":        signed > 0,
+		"streak":            streak,
+		"tier_expires_at":   tierExpire,
+		"media_cap_mb":      s.mediaCapFor(ctx, uid) >> 20,
+		"call_seat_limit":   s.callSeatLimit(ctx, uid),
 		"next_id_change_at": next,
 		"cost_basic":        costBasic,
 		"cost_pro":          costPro,
@@ -169,6 +188,13 @@ func (s *Server) handleRedeem(w http.ResponseWriter, r *http.Request) {
 		INSERT INTO point_logs (user_id, delta, reason) VALUES ($1, $2, $3)`,
 		uid, -cost, "兑换"+tier+"会员"); err != nil {
 		writeErr(w, 500, "积分流水失败")
+		return
+	}
+	if _, err = tx.Exec(ctx, `
+		INSERT INTO member_history (user_id, tier, cost, expires_at)
+		VALUES ($1, $2, $3, now() + interval '30 days')`,
+		uid, tier, cost); err != nil {
+		writeErr(w, 500, "会员记录失败")
 		return
 	}
 	if err = tx.Commit(ctx); err != nil {

@@ -24,7 +24,8 @@ var validMessageTypes = map[string]bool{
 	"text": true, "image": true, "voice": true, "file": true,
 }
 
-const maxMediaBytes = 5 << 20 // 图片/语音 5MB 上限，字节不进服务器
+// 免费 5MB / 基础 20MB / 高级 50MB；字节始终不进服务器
+const defaultMediaBytes = 5 << 20
 
 type Client struct {
 	s      *Server
@@ -144,6 +145,8 @@ func (c *Client) onMessage(f map[string]any) {
 	if convID == "" {
 		return
 	}
+	// 用独立 context，避免 WebSocket 连接关闭时把落库事务连带取消
+	ctx := context.Background()
 
 	mtype := "text"
 	if v, ok := f["type"].(string); ok && validMessageTypes[v] {
@@ -164,10 +167,14 @@ func (c *Client) onMessage(f map[string]any) {
 	}
 	if mtype == "image" || mtype == "voice" {
 		sz, ok := payload["size"].(float64)
-		if !ok || sz <= 0 || sz > maxMediaBytes {
+		capBytes := s.mediaCapFor(ctx, c.userID)
+		if capBytes <= 0 {
+			capBytes = defaultMediaBytes
+		}
+		if !ok || sz <= 0 || int64(sz) > capBytes {
 			return
 		}
-		if u, _ := payload["url"].(string); u == "" {
+		if fid, _ := payload["file_id"].(string); fid == "" {
 			return
 		}
 	}
@@ -182,8 +189,6 @@ func (c *Client) onMessage(f map[string]any) {
 	}
 	fileID, _ := f["file_id"].(string)
 
-	// 用独立 context，避免 WebSocket 连接关闭时把落库事务连带取消
-	ctx := context.Background()
 	var member int
 	if err := s.Pool.QueryRow(ctx, `
 		SELECT count(*) FROM conv_members WHERE conv_id=$1 AND user_id=$2`,
@@ -212,6 +217,12 @@ func (c *Client) onMessage(f map[string]any) {
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return
+	}
+	// 互动得积分：每天最多 10 条计分，防刷屏
+	if _, ok := s.grantPoints(ctx, c.userID, 1, "发消息", "msg", 10); ok {
+		s.Hub.Push(c.userID, map[string]any{
+			"t": "points_changed", "delta": 1, "reason": "发消息",
+		})
 	}
 
 	var nick string
