@@ -63,6 +63,8 @@ func (s *Server) Routes() http.Handler {
 			r.Post("/conversations/{id}/read", s.handleMarkRead)
 			r.Post("/messages/recall", s.handleRecall)
 			r.Get("/icebreakers", s.handleIcebreakers)
+			// 第 7 批：真实音频媒体层（LiveKit AccessToken）
+			r.Post("/rtc/token", s.handleCallToken)
 			r.Post("/calls", s.handleCreateCall)
 			r.Get("/calls/{id}", s.handleCallState)
 			r.Post("/calls/{id}/join", s.handleCallJoin)

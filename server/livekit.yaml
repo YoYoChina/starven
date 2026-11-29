@@ -1,0 +1,19 @@
+# 第 7 批：自建 LiveKit SFU 配置
+# 信令走 nginx 反代 wss://m.starven.cn/rtc -> 本容器 7880
+# 媒体走 UDP 50000-50100，需在阿里云安全组入方向放行（更新命令里会提示）
+port: 7880
+bind_addresses:
+  - "0.0.0.0"
+rtc:
+  tcp_port: 7881
+  port_range_start: 50000
+  port_range_end: 50100
+  use_external_ip: true
+  stun_servers:
+    - "stun.l.google.com:19302"
+    - "stun1.l.google.com:19302"
+keys:
+  starven_lk: starven_lk_secret_2026_x7Qp
+logging:
+  level: info
+  json: false

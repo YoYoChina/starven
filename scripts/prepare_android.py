@@ -125,13 +125,13 @@ def patch_gradle() -> None:
         text = re.sub(r"compileSdkVersion\s+\d+",
                       "compileSdkVersion 36", text)
 
-        # minSdk 23：图片 / 音频插件的 Android 端要求
-        text = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 23", text)
-        text = re.sub(r"minSdk\s*=\s*\d+", "minSdk = 23", text)
-        text = re.sub(r"minSdkVersion\s+\d+", "minSdkVersion 23", text)
+        # minSdk 26：图片 / 音频插件的 Android 端要求
+        text = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 26", text)
+        text = re.sub(r"minSdk\s*=\s*\d+", "minSdk = 26", text)
+        text = re.sub(r"minSdkVersion\s+\d+", "minSdkVersion 26", text)
         if "minSdk" not in text:
             text = text.replace(
-                "defaultConfig {", "defaultConfig {\n        minSdkVersion 23", 1)
+                "defaultConfig {", "defaultConfig {\n        minSdkVersion 26", 1)
 
         # 没有正式 keystore 时，release 复用 debug 签名，产出可直接安装的 APK
         if name.endswith(".kts"):
@@ -149,7 +149,7 @@ def patch_gradle() -> None:
 
         text = add_desugaring(text, name.endswith('.kts'))
         _write(g, text)
-        print(f"✓ {name}: compileSdk 36 / minSdk 23 / desugaring / debug 签名")
+        print(f"✓ {name}: compileSdk 36 / minSdk 26 / desugaring / debug 签名")
 
     if not found:
         sys.exit(f"找不到 {APP}/build.gradle(.kts)，请先生成 Android 平台壳")

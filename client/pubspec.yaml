@@ -1,7 +1,7 @@
 name: starven
 description: 流星 App - 同频伙伴的数字底座
 publish_to: "none"
-version: 0.5.0+1
+version: 0.7.0+1
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
@@ -21,9 +21,10 @@ dependencies:
   crypto: ^3.0.6
   permission_handler: ^11.3.1
   flutter_local_notifications: ^17.2.2
-  # 按住录音暂缓：record 插件的多平台实现包版本互相冲突，会导致
-  # flutter build apk 编译失败。改为「选音频文件发语音消息」，
-  # 第 5 批接语音 SDK 时一并恢复按住录。
+  # 第 7 批：真实语音通话媒体层（自建 LiveKit SFU）
+  livekit_client: ^2.3.0
+  # 按住录语音消息排在第 8 批：单独引入 record 插件避免与
+  # livekit_client 的音频会话抢占，本批先把通话真正出声做通。
 
 dev_dependencies:
   flutter_test:

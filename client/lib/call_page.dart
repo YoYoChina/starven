@@ -5,45 +5,8 @@ import 'state.dart';
 import 'theme.dart';
 import 'glass.dart';
 import 'scale.dart';
-
-/// 媒体传输层接口。第 2 批先把「房间 / 麦位 / 信令」跑通，
-/// 第 5 批接 LiveKit / TRTC / 自建 WebRTC 时只需换一个实现类，
-/// 房间逻辑和这页 UI 都不用动。
-abstract class CallTransport {
-  String get label;
-  Future<void> start({
-    required String roomId,
-    required String selfId,
-    required StarvenSocket socket,
-  });
-  Future<void> setMuted(bool muted);
-  Future<void> stop();
-}
-
-/// 当前实现：只走信令，不采集也不发送音频。
-/// 界面会如实显示「媒体层待接入」，不假装在通话。
-class SignalingOnlyTransport implements CallTransport {
-  bool _muted = false;
-  @override
-  String get label => '信令已连接 · 媒体层待接入';
-
-  @override
-  Future<void> start({
-    required String roomId,
-    required String selfId,
-    required StarvenSocket socket,
-  }) async {}
-
-  @override
-  Future<void> setMuted(bool muted) async {
-    _muted = muted;
-  }
-
-  @override
-  Future<void> stop() async {
-    _muted = false;
-  }
-}
+import 'call_transport.dart';
+import 'livekit_transport.dart';
 
 class CallPage extends StatefulWidget {
   final AppState state;
@@ -63,7 +26,7 @@ class CallPage extends StatefulWidget {
 }
 
 class _CallPageState extends State<CallPage> {
-  final CallTransport _transport = SignalingOnlyTransport();
+  late final CallTransport _transport = LiveKitTransport(widget.state.api);
   final List<Map<String, dynamic>> _members = [];
   StreamSubscription<Map<String, dynamic>>? _sub;
   bool _muted = false;
@@ -73,6 +36,9 @@ class _CallPageState extends State<CallPage> {
   @override
   void initState() {
     super.initState();
+    _transport.onChanged = () {
+      if (mounted) setState(() {});
+    };
     _transport.start(
       roomId: widget.roomId,
       selfId: widget.state.userId ?? '',

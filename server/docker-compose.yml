@@ -40,6 +40,18 @@ services:
       - "127.0.0.1:9000:9000"
       - "127.0.0.1:9001:9001"
 
+  # 第 7 批：真实语音媒体层（1v1 / 群聊多人 / 语音房共用一套 SFU）
+  livekit:
+    image: livekit/livekit-server:v1.8.4
+    restart: unless-stopped
+    command: --config /etc/livekit.yaml
+    volumes:
+      - ./livekit.yaml:/etc/livekit.yaml:ro
+    ports:
+      - "${LK_BIND:-10.255.0.1:7880}:7880"
+      - "7881:7881/tcp"
+      - "50000-50100:50000-50100/udp"
+
   api:
     build: .
     restart: unless-stopped
