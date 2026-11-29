@@ -98,51 +98,15 @@ def patch_gradle() -> None:
 
 
 def patch_root_gradle() -> None:
-    """把所有插件的 compileSdk 统一到 36。
+    """根 build.gradle.kts 不动。
 
-    flutter_plugin_android_lifecycle 的新版 AAR 要求依赖方编译到 36，
-    而 file_picker 等插件自身写死 34，Gradle 的 AAR metadata 检查会直接失败。
-    在根 build.gradle 里用 subprojects.afterEvaluate 统一覆盖是 Flutter 项目的标准解法。
+    曾尝试用 subprojects.afterEvaluate 统一插件 compileSdk，但新版 Gradle
+    在根项目评估完成之后会直接报
+    "Cannot run Project.afterEvaluate(Action) when the project is already evaluated"。
+    现在改由 patch_pub_cache() 直接改插件自身的 build.gradle，
+    更直接，也不碰根项目的配置阶段。
     """
-    android_root = ROOT / "android"
-    for name in ("build.gradle", "build.gradle.kts"):
-        g = android_root / name
-        if not g.exists():
-            continue
-        text = g.read_text(encoding="utf-8")
-        if "流星 compileSdk 统一" in text:
-            print(f"✓ {name}: 已统一过 compileSdk，跳过")
-            return
-        if name.endswith(".kts"):
-            block = '''
-// 流星 compileSdk 统一
-subprojects {
-    afterEvaluate {
-        val ext = extensions.findByName("android")
-        if (ext != null) {
-            try {
-                val m = ext.javaClass.getMethod("compileSdkVersion", Int::class.javaPrimitiveType)
-                m.invoke(ext, 36)
-            } catch (_: Exception) { }
-        }
-    }
-}
-'''
-        else:
-            block = '''
-// 流星 compileSdk 统一
-subprojects {
-    afterEvaluate { p ->
-        if (p.hasProperty('android')) {
-            try { p.android.compileSdkVersion 36 } catch (Exception ignored) { }
-        }
-    }
-}
-'''
-        g.write_text(text.rstrip() + "\n" + block, encoding="utf-8")
-        print(f"✓ {name}: 所有插件 compileSdk 统一为 36")
-        return
-    print("⚠ 没找到根 build.gradle，跳过插件 compileSdk 统一")
+    print("✓ 根 build.gradle 保持不变（插件 compileSdk 由 pub-cache 补丁处理）")
 
 
 def patch_pub_cache() -> None:
