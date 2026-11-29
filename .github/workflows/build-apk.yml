@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    # 只改文档 / CI 日志不重跑 4 分钟的构建
+    paths-ignore:
+      - '**.md'
+      - 'ci-logs/**'
   workflow_dispatch:
     inputs:
       server_base:

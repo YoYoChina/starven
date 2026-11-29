@@ -4,16 +4,22 @@
 > 包名 `cn.starven` 不变，versionCode 递增，**覆盖安装即可**。
 > 本批顺带把第 2 批「推了代码但 APK 没出来」的欠账结掉了。
 
-## 先说最要紧的：出包失败已修复
+## 先说最要紧的：出包失败已修复，v0.4.0 已成功出包 ✅
 
-第 2 批推上去后 Actions 连续失败，安装包一直没出。我让 CI 在失败时把完整日志落到 `ci-logs` 分支，读到两处真实编译错误：
+第 2 批推上去后 Actions 连续红了很久。我让 CI 在失败时把完整日志落到 `ci-logs` 分支，一轮轮读到真实报错，前后共修了四层：
 
-1. `call_page.dart:28` 把 `String get label => '…'` 写成了 `= '…'` —— 低级笔误，已改。
-2. `record` 录音插件的多平台实现包冲突：`record_linux 0.7.2` 与解析出的 `record_platform_interface 1.6.0` 接口不匹配（`startStream` / `hasPermission` 签名对不上），`flutter build apk` 直接编译失败。
+1. **`call_page.dart:28` 笔误**：`String get label => '…'` 写成了 `= '…'`。
+2. **`record` 录音插件多平台包冲突**：`record_linux 0.7.2` 与 `record_platform_interface 1.6.0` 的 `startStream` / `hasPermission` 签名对不上，直接编译失败。
+   → 撤下 `record`，语音消息改成「从手机选音频文件发送（≤5MB，走预签名直传）」，能发能播；**按住录音暂时撤下**，第 5 批接语音 SDK 时恢复。这是本版唯一的功能降级。
+3. **Gradle AAR metadata**：新版 `flutter_plugin_android_lifecycle` 要求 compileSdk 36，而 `file_picker` 插件自身写死 34，`:file_picker:checkReleaseAarMetadata` 拒编。
+   → `prepare_android.py` 统一把 app 与 pub-cache 里所有插件的 compileSdk 提到 36；期间试过在根 `build.gradle.kts` 注入 `subprojects.afterEvaluate`，被新版 Gradle 拒绝（"project is already evaluated"），已移除。
+4. **真正的根因（最隐蔽的一层）**：`Patch Android config` 这个步骤跑在 `Pub get` **之前**。插件的 `build.gradle` 是 pub get 时才从 pub.dev 解压进 pub-cache 的，补丁每次都改了个空气，所以第 3 层怎么改都还是报 android-34。
+   → **把顺序倒过来**：先 `Pub get`，再打补丁，并显式把 `flutter pub cache dir` 传给脚本，保证改的就是刚下载的那些插件；另加 `--verify` 步骤把每个插件的 compileSdk 打印出来，可核对。
 
-**处理**：撤下 `record` 依赖，语音消息改成「从手机选音频文件发送（≤5MB，走预签名直传）」，能发能播；**按住录音暂时撤下**，第 5 批接语音 SDK 时一并恢复，界面不假装有录音。权限与代码位置都留好了，`pubspec.yaml` 里写了原因。
+**结果**：`v0.4.0` 的 main 与 tag 两次构建均为 **success**，Release 里已挂 `app-release.apk`（约 53 MB）。
+下载：https://github.com/YoYoChina/starven/releases/tag/v0.4.0
 
-> 这是这一版唯一的功能降级，其余第 2 批能力全部保留。
+另外给 workflow 加了 `paths-ignore`（`**.md` / `ci-logs/**`），以后只改文档不会再白跑一次 4 分钟的构建。
 
 ## 第 3 批做了什么（积分与会员，你说很重要的一块）
 
@@ -95,7 +101,9 @@ docker start halo
 
 启动时自动建 P3 新表、灌话题候选，幂等，不动老数据。nginx 一个字不用改。
 
-## 沙盒限制
+## 验证说明
 
-沙盒没有 Go / Flutter 工具链。本批做了静态检查（20 个 Dart 文件引用完整、7 个新 handler 定义+注册齐全、getter 语法、括号平衡、品牌残留、脏文件），
-**编译验证交给 GitHub Actions**：`v0.4.0` 的构建结果就是这一版能不能装的唯一判据。若再有红字，日志会自动落到 `ci-logs` 分支，我直接读来改。
+沙盒没有 Go / Flutter 工具链，本地做了静态检查（20 个 Dart 文件引用完整、7 个新 handler 定义+注册齐全、getter 语法、括号平衡、品牌残留、脏文件），并用假 pub-cache 目录实测了 compileSdk 补丁能正确把 34/35 改成 36 且不动 minSdk。
+
+**最终编译与出包由 GitHub Actions 实测通过**：`v0.4.0` 两次构建 success，APK 已挂在 Release。
+服务端 Go 代码仍需在服务器上 `docker compose up -d --build api` 才算真正部署，沙盒里没有实编译 Go。
