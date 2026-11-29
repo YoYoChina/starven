@@ -1,4 +1,4 @@
-import 'state.dart';
+import 'api.dart';
 
 /// 通话媒体传输层。第 2 批只有信令，第 7 批换成真实 LiveKit 实现，
 /// 房间 / 麦位 / 信令 UI 全部复用，不重复造轮子。
