@@ -139,11 +139,11 @@ class _PulsePageState extends State<PulsePage> {
               children: [
                 IconButton(
                   onPressed: () => Navigator.of(context).maybePop(),
-                  icon: const Icon(Icons.arrow_back_ios_new,
+                  icon: Icon(Icons.arrow_back_ios_new,
                       size: 18, color: SColors.gold),
                 ),
                 const SizedBox(width: 4),
-                const Text('今日一问',
+                Text('今日一问',
                     style: TextStyle(
                         fontSize: 23,
                         fontWeight: FontWeight.w700,
@@ -151,7 +151,7 @@ class _PulsePageState extends State<PulsePage> {
               ],
             ),
             const SizedBox(height: 6),
-            const Text('点一下就能发，点一下就能回',
+            Text('点一下就能发，点一下就能回',
                 style: TextStyle(fontSize: 12, color: SColors.muted)),
             const SizedBox(height: 22),
             GlassBox(
@@ -190,7 +190,7 @@ class _PulsePageState extends State<PulsePage> {
                   children: [
                     Text(
                       '有 ${_myChoice == 'A' ? _aCount : _bCount} 人和你同频',
-                      style: const TextStyle(
+                      style: TextStyle(
                           fontSize: 16,
                           color: SColors.gold,
                           fontWeight: FontWeight.w700),
@@ -208,7 +208,7 @@ class _PulsePageState extends State<PulsePage> {
                     ),
                     const SizedBox(height: 8),
                     Text('A $_aCount  ·  B $_bCount',
-                        style: const TextStyle(
+                        style: TextStyle(
                             fontSize: 12, color: SColors.muted)),
                   ],
                 ),
@@ -216,7 +216,7 @@ class _PulsePageState extends State<PulsePage> {
             ],
             if (_remarks.isNotEmpty) ...[
               const SizedBox(height: 24),
-              const Text('大家顺手写的',
+              Text('大家顺手写的',
                   style: TextStyle(fontSize: 15, color: SColors.muted)),
               const SizedBox(height: 10),
               ..._remarks.map((r) {
@@ -233,7 +233,7 @@ class _PulsePageState extends State<PulsePage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(m['nickname']?.toString() ?? '伙伴',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                       fontSize: 12, color: SColors.gold)),
                               const SizedBox(height: 5),
                               Text(m['remark']?.toString() ?? '',
@@ -243,7 +243,7 @@ class _PulsePageState extends State<PulsePage> {
                         ),
                         TextButton(
                           onPressed: () => _cheer(m['id'].toString()),
-                          child: const Text('接住',
+                          child: Text('接住',
                               style: TextStyle(color: SColors.gold)),
                         ),
                       ],
@@ -267,7 +267,7 @@ class _PulsePageState extends State<PulsePage> {
               child: Text(
                 _toast!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                     color: SColors.gold, fontSize: 14),
               ),
             ),

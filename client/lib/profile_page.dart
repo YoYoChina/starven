@@ -143,7 +143,7 @@ class _ProfilePageState extends State<ProfilePage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text('换一个形象',
+            Text('换一个形象',
                 style: TextStyle(fontSize: 16, color: SColors.gold)),
             SizedBox(height: sc(14, k)),
             Wrap(
@@ -173,7 +173,7 @@ class _ProfilePageState extends State<ProfilePage> {
               }).toList(),
             ),
             SizedBox(height: sc(16, k)),
-            const Text('头像框',
+            Text('头像框',
                 style: TextStyle(fontSize: 13, color: SColors.muted)),
             SizedBox(height: sc(8, k)),
             Wrap(
@@ -338,9 +338,9 @@ class _ProfilePageState extends State<ProfilePage> {
                       builder: (_) => MemberPage(state: widget.state),
                     ),
                   ),
-                  icon: const Icon(Icons.workspace_premium_outlined,
+                  icon: Icon(Icons.workspace_premium_outlined,
                       size: 16, color: SColors.gold),
-                  label: const Text('会员中心 · 徽章 / 流水 / 权益',
+                  label: Text('会员中心 · 徽章 / 流水 / 权益',
                       style: TextStyle(
                           fontSize: 11.5, color: SColors.gold)),
                 ),
@@ -446,7 +446,7 @@ class _ProfilePageState extends State<ProfilePage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('昵称',
+              Text('昵称',
                   style: TextStyle(fontSize: 12.5, color: SColors.muted)),
               SizedBox(height: sc(8, k)),
               Row(
@@ -520,7 +520,7 @@ class _ProfilePageState extends State<ProfilePage> {
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: _changeId,
-                  child: const Text('修改流星号',
+                  child: Text('修改流星号',
                       style: TextStyle(color: SColors.gold)),
                 ),
               ),
@@ -536,7 +536,7 @@ class _ProfilePageState extends State<ProfilePage> {
             activeColor: SColors.gold,
             title: const Text('有人和你同频时提醒我',
                 style: TextStyle(fontSize: 13.5)),
-            subtitle: const Text('每天最多 2 条，不轰炸',
+            subtitle: Text('每天最多 2 条，不轰炸',
                 style: TextStyle(fontSize: 10.5, color: SColors.muted)),
             onChanged: (v) async {
               setState(() => _notifyOn = v);
@@ -560,7 +560,7 @@ class _ProfilePageState extends State<ProfilePage> {
               const Text('接入自己的 AI（BYOK）',
                   style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
               SizedBox(height: sc(4, k)),
-              const Text('密钥只存在本机，不上传服务器',
+              Text('密钥只存在本机，不上传服务器',
                   style: TextStyle(fontSize: 10.5, color: SColors.muted)),
               SizedBox(height: sc(12, k)),
               TextField(
@@ -584,7 +584,7 @@ class _ProfilePageState extends State<ProfilePage> {
                         _aiKey.text.trim(), _aiModel.text.trim());
                     _toast('已保存在本机');
                   },
-                  child: const Text('保存配置',
+                  child: Text('保存配置',
                       style: TextStyle(color: SColors.gold)),
                 ),
               ),
@@ -601,7 +601,7 @@ class _ProfilePageState extends State<ProfilePage> {
               const Text('更多自定义',
                   style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
               SizedBox(height: sc(8, k)),
-              const Text(
+              Text(
                   '主题色 / 头像上传 / 头像框商城 / 主页背景 / 桌面小组件 将在后续批次开放',
                   style: TextStyle(fontSize: 11, color: SColors.muted)),
             ],
@@ -611,7 +611,7 @@ class _ProfilePageState extends State<ProfilePage> {
         Center(
           child: TextButton(
             onPressed: () => s.logout(),
-            child: const Text('退出登录',
+            child: Text('退出登录',
                 style: TextStyle(color: SColors.danger, fontSize: 12.5)),
           ),
         ),

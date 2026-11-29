@@ -202,7 +202,7 @@ class _MemberPageState extends State<MemberPage> {
             SizedBox(height: sc(10, k)),
             Row(
               children: [
-                const Icon(Icons.local_fire_department,
+                Icon(Icons.local_fire_department,
                     color: SColors.gold, size: 16),
                 SizedBox(width: sc(6, k)),
                 Text('连续签到 $_streak 天',
