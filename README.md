@@ -3,7 +3,7 @@
 > 由「星湾」更名而来。第一版那套深灰黑 + 琥珀金流体玻璃 UI 原样沿用，只把大字换成「流星」，并给标题加了笔锋与流星轨迹线。
 > 工程代号仍是 `starven`、Android 包名仍是 `cn.starven` —— **包名不能改**，改了老用户就无法覆盖升级，会变成装了一个新 App。
 
-本仓库是 **第一批迭代版（P1）**：客户端 + 服务端同批更新，完整需求清单与分批计划见 `ROADMAP.md`，本批改动与部署见 `BATCH_1.md`。
+本仓库是 **第 2 批迭代版（P2）**：客户端 + 服务端同批更新。完整需求清单与分批计划见 `ROADMAP.md`，逐批改动见 `BATCH_1.md` / `BATCH_2.md`。
 
 ```
 starven-app/
@@ -16,32 +16,39 @@ starven-app/
 │       ├── config.dart / theme.dart / glass.dart
 │       ├── api.dart / state.dart     # HTTP 超时重试 + WS 指数退避重连
 │       ├── login_page.dart / feed_page.dart / pulse_page.dart
-│       ├── chat_page.dart / profile_page.dart
-│       └── ...
+│       ├── conversation_list_page.dart / chat_page.dart   # P2 会话
+│       ├── media_upload.dart / emoji_panel.dart
+│       ├── file_stream.dart / call_page.dart              # P2 文件流与通话
+│       └── profile_page.dart
 └── server/                           # Go 后端（放服务器）
-    ├── internal/db/schema.sql        # 表结构（含 P1 新增）
+    ├── internal/db/schema.sql        # 表结构（含 P1/P2 新增）
     ├── internal/db/seed_content.sql  # 官方种子内容池 120 条
     ├── internal/app/me.go            # 积分 / 签到 / 会员 / 流星号 30 天一改
     ├── internal/app/feed.go          # 动态流 / 也想要同款
-    └── ...
+    ├── internal/app/conversations.go # P2 会话 / 已读 / 撤回 / 破冰卡
+    ├── internal/app/calls.go         # P2 通话房间与麦位
+    ├── internal/app/stream.go        # P2 文件流内存转发（不落盘）
+    └── internal/app/ws.go            # 多类型消息 + 文件流 + 通话信令
 ```
 
 ---
 
-## 一、本批已经落地的
+## 一、前两批累计落地
 
-- **更名**：App 名、标题、按钮、默认会话「流星圈」、日志、题库、桌面图标文案全部改完
-- **笔锋字 + 流星线**：不引入外部字体资源，走楷体/宋体回退链 + 自绘轨迹，离线可用
-- **显示大小**：默认从 100% 收到 **92%**，「我 → 显示大小」里 80%–120% 实时调，字体与图标一起缩放
-- **导航重构**：主导航改成 **聊天 / 动态 / 我**；今日一问收进动态页顶部运营位，不隐蔽
-- **动态页**：固定 1 个本周主线运营话题 + 今日一问入口 + 官方种子内容池 120 条 + 「也想要同款」轻回应
-- **断线修复**：HTTP 超时重试一次、非 JSON 响应明确报错、WebSocket 指数退避自动重连、前后台切换立刻补连、恢复后自动补拉历史 —— 不用再杀掉重进
-- **每条消息显示昵称**（自己那条标「我 ·」）
-- **流星号 30 天改一次**：含旧号 30 天保护期
-- **积分与会员**：每日签到 +10，积分兑换基础会员 300 / 高级会员 900（30 天），积分流水可查
-- **我的自定义**：头像 emoji、头像框（流金/月白/青岚/绯樱/无框），本地持久化
+**第 1 批**
+- 更名「流星」+ 笔锋字与流星轨迹线；显示大小默认 92%、80%–120% 可调
+- 导航改 **聊天 / 动态 / 我**；动态页含运营话题位、今日一问入口、官方种子内容 120 条、也想要同款
+- 断线自愈（HTTP 重试 + WS 指数退避重连 + 前后台补连 + 恢复补历史）
+- 每条消息显示昵称、流星号 30 天一改、积分签到与两档会员兑换、头像与头像框
 
-> 音乐播放器、语音房、实时定位、多人语音、在线实时传文件、桌面小组件等都在 `ROADMAP.md` 里排了批次，不是忘了。
+**第 2 批（本批）**
+- 会话列表（群/私聊、未读、预览）、发起私聊、建群、拉人、群昵称、已读、撤回、引用回复
+- 私聊破冰卡；图片 ≤5MB、emoji、长按语音消息（字节走预签名直传，不进 Go 后端）
+- **在线实时传文件**：WS 分片转发、服务端不落盘不缓冲、任一方暂停即中断、双方继续才恢复
+- 语音通话 / 多人语音房：房间 + 麦位 + 静音 + 挂断 + 信令转发
+  ⚠️ 媒体传输层尚未接入，界面如实标注「信令已连接 · 媒体层待接入」，见 `BATCH_2.md`
+
+> 音乐播放器、实时定位与北斗、语音房直播态、桌面小组件、匿名破冰问答、关系时间线、搭子匹配、声纹标签、年度回顾等都在 `ROADMAP.md` 后续批次，不是忘了。
 
 ---
 
@@ -82,9 +89,10 @@ curl -sS https://m.starven.cn/api/feed | head -c 200   # 有内容就说明种�
 
 1. 把整个 `starven-app/` 推到 GitHub（**不要提交 `.env`**，已在 `.gitignore`）
 2. `push main` → Actions 自动构建，产物 `starven-apk`
-3. 打 tag `v0.2.0` → 自动挂 Release，下载 `app-release.apk` 直接覆盖安装
+3. 打 tag `v0.3.0` → 自动挂 Release，下载 `app-release.apk` 直接覆盖安装
 
-CI 里 `flutter create --platforms=android` 生成平台壳，`prepare_android.py` 补 `INTERNET` 权限、release 复用 debug 签名、并把桌面名设为「流星」。
+CI 里 `flutter create --platforms=android` 生成平台壳，`prepare_android.py` 补 `INTERNET` / 录音 / 选图权限、minSdk 23、release 复用 debug 签名，并把桌面名设为「流星」。
+包名 `cn.starven` 与工程名保持不变，每批都是**覆盖升级**，不用卸载旧版。
 
 ---
 
@@ -98,7 +106,18 @@ CI 里 `flutter create --platforms=android` 生成平台壳，`prepare_android.p
 | PATCH | `/api/me/starven-id` | 改流星号，30 天冷却 |
 | GET | `/api/feed?limit=40` | 运营话题 + 种子动态流 |
 | POST | `/api/feed/same` | 「也想要同款」 |
-| GET | `/ws?token=` | 新增 `hello` 帧，连上即在线 |
+| POST | `/api/conversations` | 发起私聊 / 建群（私聊幂等） |
+| POST | `/api/conversations/{id}/members` | 拉人进群 |
+| PATCH | `/api/conversations/{id}/nick` | 群昵称 |
+| POST | `/api/conversations/{id}/read` | 标记已读 |
+| POST | `/api/messages/recall` | 撤回自己的消息 |
+| GET | `/api/icebreakers?conv_id=` | 第一次私聊的 3 张破冰卡 |
+| POST | `/api/calls` | 发起语音通话 / 多人房 |
+| GET | `/api/calls/{id}` | 房间状态与麦位 |
+| POST | `/api/calls/{id}/join` `/leave` `/mute` | 进出与静音 |
+| GET | `/ws?token=` | `hello` / `msg` / `file_*` / `call_*` / `typing` 帧 |
+
+> `/api/rtc/*` 仍是 501 占位，通话接口走 `/calls`，不冲突。
 
 ---
 

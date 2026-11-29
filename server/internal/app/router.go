@@ -46,6 +46,19 @@ func (s *Server) Routes() http.Handler {
 			r.Get("/conversations", s.handleConversations)
 			r.Get("/conversations/{id}/messages", s.handleHistory)
 
+			// P2：私聊/群聊、已读、撤回、引用、破冰卡、通话房间
+			r.Post("/conversations", s.handleCreateConversation)
+			r.Post("/conversations/{id}/members", s.handleAddMembers)
+			r.Patch("/conversations/{id}/nick", s.handleMemberNick)
+			r.Post("/conversations/{id}/read", s.handleMarkRead)
+			r.Post("/messages/recall", s.handleRecall)
+			r.Get("/icebreakers", s.handleIcebreakers)
+			r.Post("/calls", s.handleCreateCall)
+			r.Get("/calls/{id}", s.handleCallState)
+			r.Post("/calls/{id}/join", s.handleCallJoin)
+			r.Post("/calls/{id}/leave", s.handleCallLeave)
+			r.Post("/calls/{id}/mute", s.handleCallMute)
+
 			r.Get("/pulse/today", s.handleToday)
 			r.Get("/pulse/answers", s.handleAnswers)
 			r.Post("/pulse/answer", s.handleAnswer)

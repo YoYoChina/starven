@@ -14,6 +14,15 @@ MANIFEST = APP / "src/main/AndroidManifest.xml"
 
 INTERNET = '    <uses-permission android:name="android.permission.INTERNET"/>\n'
 
+# P2：录音 / 选图 / 选文件所需权限（maxSdk 写法避免新版 Play 审核告警）
+PERMISSIONS = (
+    '    <uses-permission android:name="android.permission.RECORD_AUDIO"/>\n'
+    '    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES"/>\n'
+    '    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>\n'
+    '    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"'
+    ' android:maxSdkVersion="32"/>\n'
+)
+
 
 def patch_manifest() -> None:
     if not MANIFEST.exists():
@@ -22,6 +31,9 @@ def patch_manifest() -> None:
     if "android.permission.INTERNET" not in text:
         text = re.sub(
             r"(<manifest[^>]*>\s*\n)", r"\1" + INTERNET, text, count=1)
+    if "android.permission.RECORD_AUDIO" not in text:
+        text = re.sub(
+            r"(<manifest[^>]*>\s*\n)", r"\1" + PERMISSIONS, text, count=1)
     if "usesCleartextTraffic" not in text:
         text = re.sub(
             r"<application\s",
@@ -46,13 +58,13 @@ def patch_gradle() -> None:
         found = True
         text = g.read_text(encoding="utf-8")
 
-        # minSdk 统一压到 21，覆盖 kts 的 flutter.minSdkVersion 引用
-        text = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 21", text)
-        text = re.sub(r"minSdk\s*=\s*\d+", "minSdk = 21", text)
-        text = re.sub(r"minSdkVersion\s+\d+", "minSdkVersion 21", text)
+        # minSdk 23：record / audioplayers 的 Android 端要求，覆盖 99% 在用设备
+        text = re.sub(r"minSdk\s*=\s*flutter\.minSdkVersion", "minSdk = 23", text)
+        text = re.sub(r"minSdk\s*=\s*\d+", "minSdk = 23", text)
+        text = re.sub(r"minSdkVersion\s+\d+", "minSdkVersion 23", text)
         if "minSdk" not in text:
             text = text.replace(
-                "defaultConfig {", "defaultConfig {\n        minSdkVersion 21", 1)
+                "defaultConfig {", "defaultConfig {\n        minSdkVersion 23", 1)
 
         # 没有正式 keystore 时，release 复用 debug 签名，产出可直接安装的 APK
         if name.endswith(".kts"):

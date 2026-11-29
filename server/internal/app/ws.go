@@ -20,6 +20,12 @@ var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool { return true },
 }
 
+var validMessageTypes = map[string]bool{
+	"text": true, "image": true, "voice": true, "file": true,
+}
+
+const maxMediaBytes = 5 << 20 // 图片/语音 5MB 上限，字节不进服务器
+
 type Client struct {
 	s      *Server
 	userID string
@@ -43,7 +49,7 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		return
 	}
-	c := &Client{s: s, userID: uid, conn: conn, send: make(chan []byte, 64)}
+	c := &Client{s: s, userID: uid, conn: conn, send: make(chan []byte, 256)}
 	s.Hub.Add(c)
 	// 立刻告知客户端「已连上」，否则 App 要等 25 秒心跳才敢发消息
 	c.send <- []byte(`{"t":"hello","service":"starven"}`)
@@ -80,7 +86,8 @@ func (c *Client) writePump() {
 
 func (c *Client) readPump() {
 	defer c.shutdown()
-	c.conn.SetReadLimit(64 << 10)
+	// 分片 48KB → base64 约 64KB；留足余量但挡住异常大帧
+	c.conn.SetReadLimit(512 << 10)
 	_ = c.conn.SetReadDeadline(time.Now().Add(90 * time.Second))
 	c.conn.SetPongHandler(func(string) error {
 		return c.conn.SetReadDeadline(time.Now().Add(90 * time.Second))
@@ -96,26 +103,87 @@ func (c *Client) readPump() {
 		}
 		switch f["t"] {
 		case "ping":
-			_ = c.conn.WriteMessage(websocket.TextMessage,
-				[]byte(`{"t":"pong"}`))
+			c.push(map[string]any{"t": "pong"})
 		case "msg":
 			c.onMessage(f)
+		case "typing":
+			c.onTyping(f)
+		case "file_open":
+			c.onFileOpen(f)
+		case "file_chunk":
+			c.onFileChunk(f)
+		case "file_pause":
+			c.onFilePause(f)
+		case "file_resume":
+			c.onFileResume(f)
+		case "file_cancel", "file_done":
+			kind, _ := f["t"].(string)
+			c.onFileEnd(f, kind)
+		case "call_signal":
+			c.onCallSignal(f)
+		case "call_hangup":
+			c.onCallHangup(f)
 		}
 	}
 }
 
+func (c *Client) push(frame map[string]any) {
+	b, err := json.Marshal(frame)
+	if err == nil {
+		select {
+		case c.send <- b:
+		default:
+		}
+	}
+}
+
+// ── 聊天消息：text / image / voice / file，支持引用回复 ──────
 func (c *Client) onMessage(f map[string]any) {
 	s := c.s
 	convID, _ := f["conv_id"].(string)
-	content, _ := f["content"].(string)
-	content = strings.TrimSpace(content)
-	if convID == "" || content == "" || len(content) > 4000 {
+	if convID == "" {
 		return
 	}
 
+	mtype := "text"
+	if v, ok := f["type"].(string); ok && validMessageTypes[v] {
+		mtype = v
+	}
+	payload := map[string]any{}
+	if p, ok := f["payload"].(map[string]any); ok {
+		for k, v := range p {
+			payload[k] = v
+		}
+	}
+	if ct, ok := f["content"].(string); ok {
+		ct = strings.TrimSpace(ct)
+		if mtype == "text" && (ct == "" || len(ct) > 4000) {
+			return
+		}
+		payload["content"] = ct
+	}
+	if mtype == "image" || mtype == "voice" {
+		sz, ok := payload["size"].(float64)
+		if !ok || sz <= 0 || sz > maxMediaBytes {
+			return
+		}
+		if u, _ := payload["url"].(string); u == "" {
+			return
+		}
+	}
+	content, _ := payload["content"].(string)
+	if content == "" && mtype != "file" {
+		return
+	}
+
+	var replyTo int64
+	if v, ok := f["reply_to"].(float64); ok {
+		replyTo = int64(v)
+	}
+	fileID, _ := f["file_id"].(string)
+
 	// 用独立 context，避免 WebSocket 连接关闭时把落库事务连带取消
 	ctx := context.Background()
-
 	var member int
 	if err := s.Pool.QueryRow(ctx, `
 		SELECT count(*) FROM conv_members WHERE conv_id=$1 AND user_id=$2`,
@@ -135,11 +203,11 @@ func (c *Client) onMessage(f map[string]any) {
 		WHERE id=$1 RETURNING last_seq`, convID).Scan(&seq); err != nil {
 		return
 	}
-	payload, _ := json.Marshal(map[string]string{"content": content})
+	payloadBytes, _ := json.Marshal(payload)
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO messages (conv_id, seq, sender, type, payload)
-		VALUES ($1,$2,$3,'text',$4::jsonb)`,
-		convID, seq, c.userID, string(payload)); err != nil {
+		INSERT INTO messages (conv_id, seq, sender, type, payload, reply_to, file_id)
+		VALUES ($1,$2,$3,$4,$5::jsonb, NULLIF($6::bigint,0), $7)`,
+		convID, seq, c.userID, mtype, string(payloadBytes), replyTo, fileID); err != nil {
 		return
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -152,25 +220,166 @@ func (c *Client) onMessage(f map[string]any) {
 		log.Printf("查昵称: %v", err)
 	}
 
-	rows, err := s.Pool.Query(ctx,
-		`SELECT user_id::text FROM conv_members WHERE conv_id=$1`, convID)
+	s.broadcastConv(ctx, convID, map[string]any{
+		"t": "msg", "conv_id": convID, "seq": seq,
+		"sender": c.userID, "sender_name": nick,
+		"type": mtype, "payload": payload, "content": content,
+		"reply_to": replyTo, "file_id": fileID,
+		"created_at": time.Now().Format(time.RFC3339),
+	}, "")
+}
+
+func (c *Client) onTyping(f map[string]any) {
+	convID, _ := f["conv_id"].(string)
+	if convID == "" {
+		return
+	}
+	ctx := context.Background()
+	if !c.s.inConv(ctx, convID, c.userID) {
+		return
+	}
+	c.s.broadcastConv(ctx, convID, map[string]any{
+		"t": "typing", "conv_id": convID, "user_id": c.userID,
+	}, c.userID)
+}
+
+// ── 实时在线传文件：字节只经内存转发，不落盘不落库 ───────────
+func (c *Client) onFileOpen(f map[string]any) {
+	tid, _ := f["transfer_id"].(string)
+	convID, _ := f["conv_id"].(string)
+	name, _ := f["name"].(string)
+	mime, _ := f["mime"].(string)
+	size, _ := f["size"].(float64)
+	if tid == "" || convID == "" || name == "" || size <= 0 {
+		return
+	}
+	ctx := context.Background()
+	if !c.s.inConv(ctx, convID, c.userID) {
+		return
+	}
+	rows, err := c.s.Pool.Query(ctx,
+		`SELECT user_id::text FROM conv_members WHERE conv_id=$1 AND user_id<>$2`,
+		convID, c.userID)
 	if err != nil {
 		return
 	}
-	defer rows.Close()
-	members := []string{}
+	receivers := []string{}
 	for rows.Next() {
 		var u string
-		_ = rows.Scan(&u)
-		members = append(members, u)
+		if rows.Scan(&u) == nil {
+			receivers = append(receivers, u)
+		}
 	}
-
-	s.Hub.Broadcast(members, map[string]any{
-		"t": "msg", "conv_id": convID, "seq": seq,
-		"sender": c.userID, "sender_name": nick,
-		"content": content,
-		"created_at": time.Now().Format(time.RFC3339),
+	rows.Close()
+	_ = fileStreams.open(tid, c.userID, convID, name, mime, int64(size), receivers)
+	c.s.Hub.Broadcast(receivers, map[string]any{
+		"t": "file_open", "transfer_id": tid, "conv_id": convID,
+		"name": name, "mime": mime, "size": int64(size), "from": c.userID,
 	})
 }
 
-var _ = pgx.ErrNoRows
+func (c *Client) onFileChunk(f map[string]any) {
+	tid, _ := f["transfer_id"].(string)
+	data, _ := f["data"].(string) // base64，服务端不解码
+	if tid == "" || data == "" || len(data) > 96<<10 {
+		return
+	}
+	ss := fileStreams.get(tid)
+	if ss == nil || !ss.isActiveAndSender(c.userID) {
+		// 暂停 / 中断 / 超时之后的分片直接丢弃，不缓冲、不落盘
+		return
+	}
+	ss.touch()
+	_, _, _, _, members := ss.info()
+	c.s.Hub.Broadcast(members, map[string]any{
+		"t": "file_chunk", "transfer_id": tid,
+		"index": f["index"], "data": data,
+	})
+}
+
+func (c *Client) onFilePause(f map[string]any) {
+	tid, _ := f["transfer_id"].(string)
+	ss := fileStreams.get(tid)
+	if ss == nil {
+		return
+	}
+	ss.pause(c.userID)
+	_, _, _, convID, _ := ss.info()
+	c.s.broadcastConv(context.Background(), convID, map[string]any{
+		"t": "file_paused", "transfer_id": tid, "by": c.userID,
+	}, "")
+}
+
+func (c *Client) onFileResume(f map[string]any) {
+	tid, _ := f["transfer_id"].(string)
+	ss := fileStreams.get(tid)
+	if ss == nil {
+		return
+	}
+	active, receivers := ss.resume(c.userID)
+	_, _, _, convID, _ := ss.info()
+	frame := map[string]any{
+		"t": "file_resume", "transfer_id": tid, "by": c.userID,
+		"active": active,
+	}
+	all := append(receivers, ss.senderID())
+	c.s.Hub.Broadcast(all, frame)
+	_ = convID
+}
+
+func (c *Client) onFileEnd(f map[string]any, kind string) {
+	tid, _ := f["transfer_id"].(string)
+	ss := fileStreams.get(tid)
+	if ss == nil {
+		return
+	}
+	_, _, _, convID, members := ss.info()
+	fileStreams.drop(tid)
+	c.s.Hub.Broadcast(append(members, ss.senderID()), map[string]any{
+		"t": kind, "transfer_id": tid, "conv_id": convID, "by": c.userID,
+	})
+}
+
+// ── 通话信令：只转发，媒体层可替换 ──────────────────────────
+func (c *Client) onCallSignal(f map[string]any) {
+	roomID, _ := f["room_id"].(string)
+	if roomID == "" {
+		return
+	}
+	ctx := context.Background()
+	var convID string
+	if err := c.s.Pool.QueryRow(ctx,
+		`SELECT conv_id::text FROM call_rooms WHERE id=$1 AND state='active'`,
+		roomID).Scan(&convID); err != nil {
+		return
+	}
+	if !c.s.inConv(ctx, convID, c.userID) {
+		return
+	}
+	c.s.broadcastConv(ctx, convID, map[string]any{
+		"t": "call_signal", "room_id": roomID, "from": c.userID,
+		"to": f["to"], "signal": f["signal"],
+	}, c.userID)
+}
+
+func (c *Client) onCallHangup(f map[string]any) {
+	roomID, _ := f["room_id"].(string)
+	if roomID == "" {
+		return
+	}
+	ctx := context.Background()
+	var convID string
+	if err := c.s.Pool.QueryRow(ctx,
+		`SELECT conv_id::text FROM call_rooms WHERE id=$1`,
+		roomID).Scan(&convID); err != nil {
+		return
+	}
+	if !c.s.inConv(ctx, convID, c.userID) {
+		return
+	}
+	_, _ = c.s.Pool.Exec(ctx,
+		`UPDATE call_rooms SET state='ended' WHERE id=$1`, roomID)
+	c.s.broadcastConv(ctx, convID, map[string]any{
+		"t": "call_ended", "room_id": roomID, "by": c.userID,
+	}, "")
+}

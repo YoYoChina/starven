@@ -4,6 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -333,13 +334,24 @@ func (s *Server) handleUserSearch(w http.ResponseWriter, r *http.Request) {
 }
 
 // ── GET /api/conversations ───────────────────────────────
+// P2：带上 type / 最后一条消息 / 未读数，会话列表才像微信
 func (s *Server) handleConversations(w http.ResponseWriter, r *http.Request) {
+	uid := userID(r)
 	rows, err := s.Pool.Query(r.Context(), `
-		SELECT c.id::text, c.title, c.last_seq
+		SELECT c.id::text, c.title, c.last_seq, c.is_group,
+		       COALESCE((SELECT count(*) FROM conv_members x WHERE x.conv_id=c.id), 0),
+		       COALESCE((SELECT count(*) FROM message_reads rd
+		                 WHERE rd.conv_id=c.id AND rd.user_id=$1), 0),
+		       COALESCE((SELECT m.payload->>'content' FROM messages m
+		                 WHERE m.conv_id=c.id AND m.recalled=false
+		                 ORDER BY m.seq DESC LIMIT 1), ''),
+		       COALESCE((SELECT m.type FROM messages m
+		                 WHERE m.conv_id=c.id AND m.recalled=false
+		                 ORDER BY m.seq DESC LIMIT 1), 'text')
 		FROM conversations c
 		JOIN conv_members m ON m.conv_id = c.id
 		WHERE m.user_id = $1
-		ORDER BY c.created_at`, userID(r))
+		ORDER BY c.last_seq DESC, c.created_at`, uid)
 	if err != nil {
 		writeErr(w, 500, "查询失败")
 		return
@@ -347,17 +359,27 @@ func (s *Server) handleConversations(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	items := []map[string]any{}
 	for rows.Next() {
-		var id, title string
-		var seq int64
-		_ = rows.Scan(&id, &title, &seq)
+		var id, title, preview, mtype string
+		var seq, memberCount, readCount int64
+		var isGroup bool
+		_ = rows.Scan(&id, &title, &seq, &isGroup, &memberCount,
+			&readCount, &preview, &mtype)
+		unread := seq - readCount
+		if unread < 0 {
+			unread = 0
+		}
 		items = append(items, map[string]any{
 			"id": id, "title": title, "last_seq": seq,
+			"type": map[bool]string{true: "group", false: "direct"}[isGroup],
+			"member_count": memberCount, "unread": unread,
+			"preview": preview, "last_type": mtype,
 		})
 	}
 	writeJSON(w, 200, items)
 }
 
 // ── GET /api/conversations/{id}/messages ─────────────────
+// P2：把完整 payload 交还客户端，图片/语音/文件/撤回/引用才能渲染
 func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 	convID := chi.URLParam(r, "id")
 	var n int
@@ -369,7 +391,8 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	rows, err := s.Pool.Query(r.Context(), `
-		SELECT m.seq, m.sender::text, m.payload->>'content', u.nickname, m.created_at
+		SELECT m.seq, m.sender::text, u.nickname, m.type, m.payload::text,
+		       m.recalled, COALESCE(m.reply_to, 0), COALESCE(m.file_id, ''), m.created_at
 		FROM messages m JOIN users u ON u.id = m.sender
 		WHERE m.conv_id=$1 ORDER BY m.seq DESC LIMIT 100`, convID)
 	if err != nil {
@@ -379,14 +402,23 @@ func (s *Server) handleHistory(w http.ResponseWriter, r *http.Request) {
 	defer rows.Close()
 	items := []map[string]any{}
 	for rows.Next() {
-		var seq int64
-		var sender, content, nick string
+		var seq, replyTo int64
+		var sender, nick, mtype, payload, fileID string
+		var recalled bool
 		var ts time.Time
-		_ = rows.Scan(&seq, &sender, &content, &nick, &ts)
+		_ = rows.Scan(&seq, &sender, &nick, &mtype, &payload,
+			&recalled, &replyTo, &fileID, &ts)
+		var p map[string]any
+		if json.Unmarshal([]byte(payload), &p) != nil {
+			p = map[string]any{}
+		}
 		items = append([]map[string]any{{
 			"t": "msg", "conv_id": convID, "seq": seq,
 			"sender": sender, "sender_name": nick,
-			"content": content, "created_at": ts.Format(time.RFC3339),
+			"type": mtype, "payload": p,
+			"content": p["content"],
+			"recalled": recalled, "reply_to": replyTo, "file_id": fileID,
+			"created_at": ts.Format(time.RFC3339),
 		}}, items...)
 	}
 	writeJSON(w, 200, items)

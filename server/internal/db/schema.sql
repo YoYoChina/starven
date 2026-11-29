@@ -216,3 +216,37 @@ CREATE TABLE IF NOT EXISTS official_topics (
     subtitle    text NOT NULL,
     updated_at  timestamptz NOT NULL DEFAULT now()
 );
+
+-- ── P2：会话能力（私聊/群聊/已读/撤回/引用/通话房间）────────
+ALTER TABLE conversations ADD COLUMN IF NOT EXISTS is_group boolean NOT NULL DEFAULT true;
+ALTER TABLE conversations ADD COLUMN IF NOT EXISTS owner uuid;
+ALTER TABLE conv_members ADD COLUMN IF NOT EXISTS member_nick text NOT NULL DEFAULT '';
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS recalled boolean NOT NULL DEFAULT false;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS reply_to bigint;
+ALTER TABLE messages ADD COLUMN IF NOT EXISTS file_id text NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS message_reads (
+    conv_id    uuid NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    seq        bigint NOT NULL,
+    user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (conv_id, seq, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_msg_reads_user ON message_reads (user_id, conv_id);
+
+CREATE TABLE IF NOT EXISTS call_rooms (
+    id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    conv_id     uuid NOT NULL REFERENCES conversations(id) ON DELETE CASCADE,
+    kind        text NOT NULL DEFAULT 'voice',
+    state       text NOT NULL DEFAULT 'active',
+    created_by  uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS call_members (
+    room_id    uuid NOT NULL REFERENCES call_rooms(id) ON DELETE CASCADE,
+    user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    muted      boolean NOT NULL DEFAULT false,
+    joined_at  timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (room_id, user_id)
+);

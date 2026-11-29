@@ -4,7 +4,7 @@ import 'theme.dart';
 import 'glass.dart';
 import 'scale.dart';
 import 'feed_page.dart';
-import 'chat_page.dart';
+import 'conversation_list_page.dart';
 import 'profile_page.dart';
 
 class MainShell extends StatefulWidget {
@@ -30,7 +30,7 @@ class _MainShellState extends State<MainShell> {
   Widget build(BuildContext context) {
     final k = widget.state.uiScale;
     final pages = [
-      ChatPage(state: widget.state),
+      ConversationListPage(state: widget.state),
       FeedPage(state: widget.state),
       ProfilePage(state: widget.state),
     ];
