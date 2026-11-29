@@ -16,8 +16,8 @@ class AvatarUploader {
   static Future<String> uploadAndBind(Api api, String filePath) async {
     final file = File(filePath);
     final bytes = await file.readAsBytes();
-    if (bytes.isEmpty) throw const ApiException(0, '图片是空的');
-    if (bytes.length > _maxBytes) throw const ApiException(0, '头像不能超过 5MB');
+    if (bytes.isEmpty) throw ApiException(0, '图片是空的');
+    if (bytes.length > _maxBytes) throw ApiException(0, '头像不能超过 5MB');
 
     final digest = sha256.convert(bytes).toString();
     final name = filePath.split(Platform.pathSeparator).last.isEmpty
@@ -34,11 +34,11 @@ class AvatarUploader {
     }) as Map<String, dynamic>;
 
     final fileId = ticket['file_id']?.toString() ?? '';
-    if (fileId.isEmpty) throw const ApiException(0, '头像上传失败：没有拿到文件标识');
+    if (fileId.isEmpty) throw ApiException(0, '头像上传失败：没有拿到文件标识');
 
     if (ticket['instant'] != true) {
       final putUrl = ticket['upload_url']?.toString() ?? '';
-      if (putUrl.isEmpty) throw const ApiException(0, '头像上传失败：没有上传地址');
+      if (putUrl.isEmpty) throw ApiException(0, '头像上传失败：没有上传地址');
       final res = await http
           .put(
             Uri.parse(putUrl),
