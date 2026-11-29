@@ -16,3 +16,5 @@ String get kWsUrl {
 }
 
 const String kAppName = '流星';
+
+// v0.5.0 构建标记：全量收口版（仅用于触发单 tag 构建，不改行为）
