@@ -1,7 +1,7 @@
 name: starven
 description: 流星 App - 同频伙伴的数字底座
 publish_to: "none"
-version: 0.4.0+1
+version: 0.5.0+1
 
 environment:
   sdk: ">=3.4.0 <4.0.0"

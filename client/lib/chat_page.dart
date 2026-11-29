@@ -559,56 +559,134 @@ class _ChatPageState extends State<ChatPage> {
     final p = (m['payload'] is Map)
         ? (m['payload'] as Map).cast<String, dynamic>()
         : <String, dynamic>{};
-    final content = m['content']?.toString() ?? p['content']?.toString() ?? '';
+    final content =
+        m['content']?.toString() ?? p['content']?.toString() ?? '';
     final replyTo = m['reply_to'];
 
-    return Align(
-      alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
-      child: GestureDetector(
-        onLongPress: recalled ? null : () => _onLongPress(m),
-        child: Container(
-          margin: EdgeInsets.only(bottom: sc(9, k)),
-          constraints: BoxConstraints(
-              maxWidth: MediaQuery.of(context).size.width * 0.78),
-          child: GlassBox(
-            radius: sc(16, k),
-            blur: 12,
-            tint: mine ? SColors.gold : null,
-            padding: EdgeInsets.symmetric(
-                horizontal: sc(13, k), vertical: sc(9, k)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(name,
-                    style: TextStyle(
-                        fontSize: sc(10, k),
-                        color: mine ? SColors.bg : SColors.gold,
-                        fontWeight: FontWeight.w600)),
-                SizedBox(height: sc(3, k)),
-                if (replyTo != null &&
-                    replyTo != 0 &&
-                    replyTo.toString() != '0') ...[
-                  _quoted(replyTo, k, mine),
-                  SizedBox(height: sc(4, k)),
+    // 微信式：头像在两侧、气泡贴头像、群聊把昵称放气泡上方、时间放底下
+    final bubbleColor = mine
+        ? SColors.gold.withValues(alpha: 0.90)
+        : Colors.white.withValues(alpha: 0.09);
+    final textColor = mine ? SColors.bg : SColors.cream;
+
+    Widget body = Text(content,
+        style: TextStyle(
+            fontSize: sc(13.5, k), height: 1.45, color: textColor));
+    if (recalled) {
+      body = Text('消息已撤回',
+          style: TextStyle(
+              fontSize: sc(12, k),
+              color: mine
+                  ? SColors.bg.withValues(alpha: 0.6)
+                  : SColors.muted,
+              fontStyle: FontStyle.italic));
+    } else if (type == 'image') {
+      body = _imageBody(p, k);
+    } else if (type == 'voice') {
+      body = _voiceBody(p, k, mine);
+    }
+
+    final avatar = Container(
+      width: sc(34, k),
+      height: sc(34, k),
+      decoration: BoxDecoration(
+        color: mine
+            ? SColors.gold.withValues(alpha: 0.18)
+            : Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(sc(10, k)),
+      ),
+      alignment: Alignment.center,
+      child: Text(mine ? s.avatarEmoji : '🌠',
+          style: TextStyle(fontSize: sc(17, k))),
+    );
+
+    final ts = m['created_at']?.toString() ?? '';
+    final timeText = ts.length >= 16
+        ? ts.substring(11, 16)
+        : (ts.isNotEmpty ? ts : '');
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: sc(12, k)),
+      child: Row(
+        mainAxisAlignment:
+            mine ? MainAxisAlignment.end : MainAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!mine) ...[avatar, SizedBox(width: sc(8, k))],
+          Flexible(
+            child: GestureDetector(
+              onLongPress: recalled ? null : () => _onLongPress(m),
+              child: Column(
+                crossAxisAlignment: mine
+                    ? CrossAxisAlignment.end
+                    : CrossAxisAlignment.start,
+                children: [
+                  if (!mine && widget.type == 'group')
+                    Padding(
+                      padding: EdgeInsets.only(
+                          left: sc(3, k), bottom: sc(3, k)),
+                      child: Text(name,
+                          style: TextStyle(
+                              fontSize: sc(10, k),
+                              color: SColors.muted)),
+                    ),
+                  Container(
+                    constraints: BoxConstraints(
+                        maxWidth:
+                            MediaQuery.of(context).size.width * 0.70),
+                    padding: EdgeInsets.symmetric(
+                        horizontal: sc(12, k), vertical: sc(9, k)),
+                    decoration: BoxDecoration(
+                      color: bubbleColor,
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(sc(14, k)),
+                        topRight: Radius.circular(sc(14, k)),
+                        bottomLeft: Radius.circular(
+                            mine ? sc(14, k) : sc(4, k)),
+                        bottomRight: Radius.circular(
+                            mine ? sc(4, k) : sc(14, k)),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (mine && widget.type == 'group')
+                          Padding(
+                            padding:
+                                EdgeInsets.only(bottom: sc(3, k)),
+                            child: Text(name,
+                                style: TextStyle(
+                                    fontSize: sc(9.5, k),
+                                    color: SColors.bg
+                                        .withValues(alpha: 0.65),
+                                    fontWeight: FontWeight.w600)),
+                          ),
+                        if (replyTo != null &&
+                            replyTo != 0 &&
+                            replyTo.toString() != '0') ...[
+                          _quoted(replyTo, k, mine),
+                          SizedBox(height: sc(4, k)),
+                        ],
+                        body,
+                      ],
+                    ),
+                  ),
+                  if (timeText.isNotEmpty)
+                    Padding(
+                      padding: EdgeInsets.only(
+                          top: sc(3, k), left: sc(3, k), right: sc(3, k)),
+                      child: Text(timeText,
+                          style: TextStyle(
+                              fontSize: sc(9, k),
+                              color: SColors.muted)),
+                    ),
                 ],
-                if (recalled)
-                  Text('消息已撤回',
-                      style: TextStyle(
-                          fontSize: sc(12, k),
-                          color: mine ? SColors.bg : SColors.muted,
-                          fontStyle: FontStyle.italic))
-                else if (type == 'image')
-                  _imageBody(p, k)
-                else if (type == 'voice')
-                  _voiceBody(p, k, mine)
-                else
-                  Text(content,
-                      style: TextStyle(
-                          fontSize: sc(13.5, k), height: 1.4)),
-              ],
+              ),
             ),
           ),
-        ),
+          if (mine) ...[SizedBox(width: sc(8, k)), avatar],
+        ],
       ),
     );
   }

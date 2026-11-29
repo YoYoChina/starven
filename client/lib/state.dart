@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'scale.dart';
+import 'theme.dart';
 
 /// 头像框预设（第一批先做本地外观，后续接 /me 同步到云端）。
 const List<String> kAvatarFrames = ['流金', '月白', '青岚', '绯樱', '无框'];
@@ -22,6 +23,7 @@ class AppState extends ChangeNotifier {
   double uiScale = kDefaultUiScale;
   String avatarEmoji = kAvatarEmojis.first;
   String avatarFrame = kAvatarFrames.first;
+  int accentValue = 0xFFE8B25C;
 
   bool _ready = false;
   bool get ready => _ready;
@@ -39,6 +41,8 @@ class AppState extends ChangeNotifier {
     uiScale = clampScale(sp.getDouble('ui_scale') ?? kDefaultUiScale);
     avatarEmoji = sp.getString('avatar_emoji') ?? kAvatarEmojis.first;
     avatarFrame = sp.getString('avatar_frame') ?? kAvatarFrames.first;
+    accentValue = sp.getInt('accent') ?? 0xFFE8B25C;
+    SColors.applyAccent(Color(accentValue));
     api.token = token;
     _ready = true;
     if (loggedIn) socket.connect(token!);
@@ -89,6 +93,16 @@ class AppState extends ChangeNotifier {
     if (frame != null) await sp.setString('avatar_frame', frame);
     notifyListeners();
   }
+
+  Future<void> setAccent(int argb) async {
+    accentValue = argb;
+    SColors.applyAccent(Color(argb));
+    final sp = await SharedPreferences.getInstance();
+    await sp.setInt('accent', argb);
+    notifyListeners();
+  }
+
+  Future<void> resetAccent() => setAccent(0xFFE8B25C);
 
   Future<void> setStarvenId(String id) async {
     starvenId = id;

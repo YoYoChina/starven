@@ -289,3 +289,142 @@ CREATE TABLE IF NOT EXISTS topic_nominations (
     title       text NOT NULL,
     created_at  timestamptz NOT NULL DEFAULT now()
 );
+
+
+-- ── P5：全量收口新增表 ───────────────────────────────────
+CREATE TABLE IF NOT EXISTS center_claims (
+    user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    day     date NOT NULL,
+    task    text NOT NULL,
+    claimed_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (user_id, day, task)
+);
+
+CREATE TABLE IF NOT EXISTS post_media (
+    id      bigserial PRIMARY KEY,
+    post_id uuid NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    url     text NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS post_comments (
+    id         bigserial PRIMARY KEY,
+    post_id    uuid NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body       text NOT NULL,
+    deleted    boolean NOT NULL DEFAULT false,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_post_comments_post ON post_comments (post_id, created_at);
+
+CREATE TABLE IF NOT EXISTS post_likes (
+    post_id    uuid NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (post_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS saved_posts (
+    post_id    uuid NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (post_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS icebreak_posts (
+    id         bigserial PRIMARY KEY,
+    user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body       text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS icebreak_questions (
+    id         bigserial PRIMARY KEY,
+    target_id  bigint NOT NULL REFERENCES icebreak_posts(id) ON DELETE CASCADE,
+    asker      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body       text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS companions (
+    id         bigserial PRIMARY KEY,
+    user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    goal       text NOT NULL,
+    when_at    text NOT NULL DEFAULT '',
+    note       text NOT NULL DEFAULT '',
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS companion_joins (
+    companion_id bigint NOT NULL REFERENCES companions(id) ON DELETE CASCADE,
+    user_id      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at   timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (companion_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS voice_rooms (
+    id         bigserial PRIMARY KEY,
+    owner      uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    title      text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS voice_seats (
+    room_id   bigint NOT NULL REFERENCES voice_rooms(id) ON DELETE CASCADE,
+    user_id   uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    role      text NOT NULL DEFAULT 'listener',
+    joined_at timestamptz NOT NULL DEFAULT now(),
+    PRIMARY KEY (room_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS buddy_intents (
+    id         bigserial PRIMARY KEY,
+    user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    intent     text NOT NULL,
+    note       text NOT NULL DEFAULT '',
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS location_shares (
+    user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    conv_id    uuid NOT NULL,
+    lat        double precision NOT NULL,
+    lng        double precision NOT NULL,
+    source     text NOT NULL DEFAULT 'GNSS / 北斗优先',
+    expires_at timestamptz NOT NULL,
+    PRIMARY KEY (user_id, conv_id)
+);
+
+CREATE TABLE IF NOT EXISTS community_posts (
+    id         bigserial PRIMARY KEY,
+    user_id    uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body       text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS tracks (
+    id         int PRIMARY KEY,
+    title      text NOT NULL,
+    artist     text NOT NULL,
+    cover      text NOT NULL DEFAULT '',
+    url        text NOT NULL,
+    duration   int NOT NULL DEFAULT 0,
+    source     text NOT NULL DEFAULT '自建源',
+    sort_order int NOT NULL DEFAULT 0
+);
+
+CREATE TABLE IF NOT EXISTS open_repos (
+    name        text PRIMARY KEY,
+    description text NOT NULL,
+    language    text NOT NULL,
+    stars       int NOT NULL DEFAULT 0,
+    url         text NOT NULL,
+    license     text NOT NULL DEFAULT 'MIT'
+);
+
+CREATE TABLE IF NOT EXISTS question_bank (
+    id       text PRIMARY KEY,
+    title    text NOT NULL,
+    opt_a    text NOT NULL,
+    opt_b    text NOT NULL,
+    category text NOT NULL DEFAULT '日常'
+);

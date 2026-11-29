@@ -233,6 +233,135 @@ def verify() -> None:
                 print("  " + line.strip())
 
 
+WIDGET_LAYOUT = """<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:padding="14dp"
+    android:background="@drawable/starven_widget_bg"
+    android:gravity="center_vertical">
+    <TextView
+        android:id="@+id/widget_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="流星"
+        android:textColor="#E8B25C"
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:letterSpacing="0.18" />
+    <TextView
+        android:id="@+id/widget_line"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:text="点开来签到 · 答今日一问"
+        android:textColor="#F5EFE3"
+        android:textSize="11sp" />
+</LinearLayout>
+"""
+
+WIDGET_BG = """<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#FF171A20" />
+    <corners android:radius="18dp" />
+    <stroke android:width="1dp" android:color="#33E8B25C" />
+</shape>
+"""
+
+WIDGET_INFO = """<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="180dp"
+    android:minHeight="70dp"
+    android:updatePeriodMillis="0"
+    android:initialLayout="@layout/starven_widget"
+    android:resizeMode="horizontal|vertical"
+    android:widgetCategory="home_screen" />
+"""
+
+WIDGET_KOTLIN = """package cn.starven
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.Context
+import android.widget.RemoteViews
+
+/** 桌面小组件：纯 Android SDK，不引任何 Flutter 插件，点击直达 App。 */
+class StarvenWidget : AppWidgetProvider() {
+    override fun onUpdate(
+        context: Context,
+        manager: AppWidgetManager,
+        ids: IntArray
+    ) {
+        for (id in ids) {
+            val views = RemoteViews(context.packageName, R.layout.starven_widget)
+            views.setTextViewText(R.id.widget_title, "流星")
+            views.setTextViewText(R.id.widget_line, "点开来签到 · 答今日一问")
+            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
+            if (launch != null) {
+                val flags = if (android.os.Build.VERSION.SDK_INT >= 23) {
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                } else {
+                    PendingIntent.FLAG_UPDATE_CURRENT
+                }
+                val pi = PendingIntent.getActivity(context, 0, launch, flags)
+                views.setOnClickPendingIntent(R.id.widget_root, pi)
+            }
+            manager.updateAppWidget(id, views)
+        }
+    }
+}
+"""
+
+
+def patch_widget() -> None:
+    """桌面小组件：纯 Android SDK AppWidget，不引任何 Flutter 插件。
+
+    flutter create 生成的是 Kotlin 模板，这里补 layout / drawable / xml /
+    provider 与 Manifest receiver。点小组件直接拉起 App，避免引入
+    home_widget 这类会在 CI 上再次触发 AAR metadata 冲突的插件。
+    """
+    main = APP / "src/main"
+    kotlin_root = main / "kotlin"
+    kt_files = list(kotlin_root.rglob("MainActivity.kt")) if kotlin_root.exists() else []
+    kt = kt_files[0].parent if kt_files else main / "kotlin/cn/starven"
+    kt.mkdir(parents=True, exist_ok=True)
+
+    layout = main / "res/layout"
+    drawable = main / "res/drawable"
+    xml_dir = main / "res/xml"
+    for d in (layout, drawable, xml_dir):
+        d.mkdir(parents=True, exist_ok=True)
+
+    if not VERIFY:
+        (layout / "starven_widget.xml").write_text(WIDGET_LAYOUT, encoding="utf-8")
+        (drawable / "starven_widget_bg.xml").write_text(WIDGET_BG, encoding="utf-8")
+        (xml_dir / "starven_widget_info.xml").write_text(WIDGET_INFO, encoding="utf-8")
+        (kt / "StarvenWidget.kt").write_text(WIDGET_KOTLIN, encoding="utf-8")
+
+    m = MANIFEST.read_text(encoding="utf-8")
+    if "StarvenWidget" not in m:
+        receiver = (
+            '        <receiver\n'
+            '            android:name=".StarvenWidget"\n'
+            '            android:exported="true"\n'
+            '            android:label="流星">\n'
+            '            <intent-filter>\n'
+            '                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
+            '            </intent-filter>\n'
+            '            <meta-data\n'
+            '                android:name="android.appwidget.provider"\n'
+            '                android:resource="@xml/starven_widget_info" />\n'
+            '        </receiver>\n'
+        )
+        m = m.replace("</application>", receiver + "    </application>", 1)
+        if not VERIFY:
+            MANIFEST.write_text(m, encoding="utf-8")
+    print("✓ 桌面小组件: layout / drawable / xml / Kotlin / Manifest receiver")
+
 if __name__ == "__main__":
     if VERIFY:
         verify()
@@ -240,3 +369,4 @@ if __name__ == "__main__":
         patch_manifest()
         patch_gradle()
         patch_pub_cache()
+        patch_widget()

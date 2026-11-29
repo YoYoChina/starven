@@ -78,15 +78,56 @@ func (s *Server) Routes() http.Handler {
 			r.Post("/files/complete", s.handleComplete)
 			r.Get("/files/{id}", s.handleFileGet)
 
-			// ── P1/P2 占位：明确返回 501，避免误以为已实现 ──
+			// ── P5：积分中心（点进去领积分）─────────────────────
+			r.Get("/points/center", s.handlePointsCenter)
+			r.Post("/points/claim", s.handlePointsClaim)
+			r.Post("/points/ping", s.handleTaskPing)
+
+			// ── P5：QQ 动态形式 ────────────────────────────────
+			r.Post("/feed/post", s.handleFeedPost)
+			r.HandleFunc("/feed/comments", s.handleFeedComments)
+			r.Post("/feed/like", s.handleFeedLike)
+			r.Post("/feed/save", s.handleFeedSave)
+			r.Get("/me/collections", s.handleCollections)
+			r.Get("/me/recap", s.handleRecap)
+
+			// ── P5：关系沉淀 ──────────────────────────────────
+			r.HandleFunc("/icebreak", s.handleIcebreak)
+			r.Get("/relations/{peer}", s.handleRelation)
+			r.HandleFunc("/circles", s.handleCircles)
+			r.Post("/circles/{id}/join", s.handleCircleJoin)
+			r.HandleFunc("/companions", s.handleCompanions)
+			r.Post("/companions/join", s.handleCompanionJoin)
+
+			// ── P5：语音房 / 搭子 / 声音基因 ────────────────────
+			r.HandleFunc("/voice/rooms", s.handleVoiceRooms)
+			r.Post("/voice/seat", s.handleVoiceSeat)
+			r.HandleFunc("/buddies", s.handleBuddies)
+			r.Get("/me/voice-gene", s.handleVoiceGene)
+
+			// ── P5：音乐播放器（自建源 + 平台适配层）─────────────
+			r.Get("/music/platforms", s.handleMusicPlatforms)
+			r.Get("/music/tracks", s.handleMusicTracks)
+			r.Post("/music/bind", s.handleMusicBind)
+
+			// ── P5：会话内实时位置共享（北斗优先标识）────────────
+			r.HandleFunc("/location", s.handleLocation)
+
+			// ── P5：第一版提过的模块，占位全部换成真实实现 ────────
+			r.Get("/repos", s.handleRepos)
+			r.HandleFunc("/community", s.handleCommunity)
+			r.Get("/devices", s.handleDevices)
+			r.Get("/questions/bank", s.handleQuestionBank)
+
+			// ── P5：主题色云同步 / 桌面小组件数据 ─────────────────
+			r.HandleFunc("/me/theme", s.handleTheme)
+			r.Get("/me/widget", s.handleWidget)
+
+			// 仍需外部资质 / SDK 的模块，明确返回 501，不假装已实现
 			placeholders := map[string]string{
-				"/community":  "社区",
-				"/repos":      "开源仓库",
-				"/rtc":        "语音通话",
-				"/activities": "拍摄项目插件",
-				"/circles":    "小圈子",
-				"/friends":    "好友关系",
-				"/ai":         "AI 接入代理",
+				"/rtc":     "实时音频传输",
+				"/friends": "好友关系链",
+				"/ai":      "AI 接入代理",
 			}
 			for prefix, name := range placeholders {
 				p, n := prefix, name

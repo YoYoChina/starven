@@ -23,20 +23,21 @@ const List<String> kBrushFontFallback = [
 
 TextStyle brushStyle({
   required double fontSize,
-  Color color = SColors.gold,
+  Color? color,
   double letterSpacing = 8,
 }) {
+  final c = color ?? SColors.gold;
   return TextStyle(
     fontFamily: 'STKaiti',
     fontFamilyFallback: kBrushFontFallback,
     fontSize: fontSize,
     fontWeight: FontWeight.w700,
     letterSpacing: letterSpacing,
-    color: color,
+    color: color ?? SColors.gold,
     height: 1.15,
     shadows: [
       Shadow(
-        color: color.withValues(alpha: 0.35),
+        color: c.withValues(alpha: 0.35),
         blurRadius: 14,
         offset: const Offset(0, 2),
       ),

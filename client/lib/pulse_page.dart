@@ -121,7 +121,7 @@ class _PulsePageState extends State<PulsePage> {
       return Center(
         child: GlassBox(
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            const Text('今天还没加载出来', style: TextStyle(color: SColors.muted)),
+            Text('今天还没加载出来', style: TextStyle(color: SColors.muted)),
             const SizedBox(height: 12),
             TextButton(onPressed: _load, child: const Text('再试一次')),
           ]),
@@ -203,7 +203,7 @@ class _PulsePageState extends State<PulsePage> {
                         minHeight: 10,
                         backgroundColor: SColors.goldDim.withValues(alpha: 0.4),
                         valueColor:
-                            const AlwaysStoppedAnimation(SColors.gold),
+                            AlwaysStoppedAnimation(SColors.gold),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -301,7 +301,7 @@ class _PulsePageState extends State<PulsePage> {
             child: Text(label, style: const TextStyle(fontSize: 15)),
           ),
           if (picked)
-            const Icon(Icons.check, size: 18, color: SColors.gold),
+            Icon(Icons.check, size: 18, color: SColors.gold),
         ],
       ),
     );

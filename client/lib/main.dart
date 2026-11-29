@@ -47,7 +47,7 @@ class _StarvenAppState extends State<StarvenApp> with WidgetsBindingObserver {
         return MaterialApp(
           title: kBrandName,
           debugShowCheckedModeBanner: false,
-          theme: buildTheme(),
+          theme: buildTheme(), // 主色由 SColors.applyAccent 全局注入
           builder: (context, child) => MediaQuery(
             data: MediaQuery.of(context).copyWith(
               textScaler: TextScaler.linear(_state.uiScale),

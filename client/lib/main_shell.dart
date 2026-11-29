@@ -6,6 +6,7 @@ import 'scale.dart';
 import 'feed_page.dart';
 import 'conversation_list_page.dart';
 import 'profile_page.dart';
+import 'extras.dart';
 
 class MainShell extends StatefulWidget {
   final AppState state;
@@ -23,6 +24,7 @@ class _MainShellState extends State<MainShell> {
   final _items = const [
     (Icons.chat_bubble_outline, Icons.chat_bubble, '聊天'),
     (Icons.auto_awesome_outlined, Icons.auto_awesome, '动态'),
+    (Icons.explore_outlined, Icons.explore, '发现'),
     (Icons.person_outline, Icons.person, '我'),
   ];
 
@@ -32,6 +34,7 @@ class _MainShellState extends State<MainShell> {
     final pages = [
       ConversationListPage(state: widget.state),
       FeedPage(state: widget.state),
+      DiscoverPage(state: widget.state),
       ProfilePage(state: widget.state),
     ];
     return Scaffold(

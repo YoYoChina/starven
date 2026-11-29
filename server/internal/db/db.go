@@ -105,8 +105,23 @@ func SeedContent(ctx context.Context, pool *pgxpool.Pool) error {
 	if err != nil {
 		return err
 	}
-	if _, err := pool.Exec(ctx, string(b)); err != nil {
-		return fmt.Errorf("灌入种子内容: %w", err)
+	// 与 Migrate 同理：按分号拆成单条执行，兼容 pgx 的扩展协议。
+	// 种子文案里用的是中文标点，不会误拆。
+	for _, raw := range strings.Split(string(b), ";") {
+		var kept []string
+		for _, line := range strings.Split(raw, "\n") {
+			if strings.HasPrefix(strings.TrimSpace(line), "--") {
+				continue
+			}
+			kept = append(kept, line)
+		}
+		q := strings.TrimSpace(strings.Join(kept, "\n"))
+		if q == "" {
+			continue
+		}
+		if _, err := pool.Exec(ctx, q); err != nil {
+			return fmt.Errorf("灌入种子内容: %w", err)
+		}
 	}
 	return nil
 }

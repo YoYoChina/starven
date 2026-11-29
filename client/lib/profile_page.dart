@@ -7,6 +7,7 @@ import 'glass.dart';
 import 'brand.dart';
 import 'scale.dart';
 import 'member_page.dart';
+import 'extras.dart';
 
 class ProfilePage extends StatefulWidget {
   final AppState state;
@@ -344,6 +345,34 @@ class _ProfilePageState extends State<ProfilePage> {
                           fontSize: 11.5, color: SColors.gold)),
                 ),
               ),
+              SizedBox(height: sc(4, k)),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: SColors.gold,
+                        side: BorderSide(color: SColors.goldDim),
+                      ),
+                      onPressed: () => openExtra(context, widget.state, 'points'),
+                      child: Text('积分中心 · 做任务领积分',
+                          style: TextStyle(fontSize: sc(10.5, k))),
+                    ),
+                  ),
+                  SizedBox(width: sc(8, k)),
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: SColors.gold,
+                        side: BorderSide(color: SColors.goldDim),
+                      ),
+                      onPressed: () => openExtra(context, widget.state, 'theme'),
+                      child: Text('外观 · 主色与大小',
+                          style: TextStyle(fontSize: sc(10.5, k))),
+                    ),
+                  ),
+                ],
+              ),
               SizedBox(height: sc(6, k)),
               Row(
                 children: [
@@ -352,7 +381,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       onPressed: () => _redeem('basic'),
                       style: OutlinedButton.styleFrom(
                           foregroundColor: SColors.gold,
-                          side: const BorderSide(color: SColors.goldDim)),
+                          side: BorderSide(color: SColors.goldDim)),
                       child: Text('兑基础会员',
                           style: TextStyle(fontSize: sc(11.5, k))),
                     ),
@@ -363,7 +392,7 @@ class _ProfilePageState extends State<ProfilePage> {
                       onPressed: () => _redeem('pro'),
                       style: OutlinedButton.styleFrom(
                           foregroundColor: SColors.gold,
-                          side: const BorderSide(color: SColors.goldDim)),
+                          side: BorderSide(color: SColors.goldDim)),
                       child: Text('兑高级会员',
                           style: TextStyle(fontSize: sc(11.5, k))),
                     ),

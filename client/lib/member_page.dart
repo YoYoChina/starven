@@ -258,7 +258,7 @@ class _MemberPageState extends State<MemberPage> {
                     onPressed: () => _redeem('basic', 300),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: SColors.gold,
-                      side: const BorderSide(color: SColors.goldDim),
+                      side: BorderSide(color: SColors.goldDim),
                     ),
                     child: Text('兑基础 · 300',
                         style: TextStyle(fontSize: sc(11, k))),
@@ -270,7 +270,7 @@ class _MemberPageState extends State<MemberPage> {
                     onPressed: () => _redeem('pro', 900),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: SColors.gold,
-                      side: const BorderSide(color: SColors.goldDim),
+                      side: BorderSide(color: SColors.goldDim),
                     ),
                     child: Text('兑高级 · 900',
                         style: TextStyle(fontSize: sc(11, k))),
