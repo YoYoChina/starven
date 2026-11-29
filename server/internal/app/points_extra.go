@@ -167,9 +167,9 @@ func (s *Server) handleBadges(w http.ResponseWriter, r *http.Request) {
 	_ = s.Pool.QueryRow(ctx,
 		`SELECT count(*) FROM posts WHERE author=$1`, uid).Scan(&posts)
 	_ = s.Pool.QueryRow(ctx, `
-		SELECT count(*) FROM answers a
-		JOIN notify_log n ON n.ref_key = a.id::text
-		WHERE a.user_id=$1 AND n.category='reply'`, uid).Scan(&cheers)
+		SELECT count(*) FROM post_reactions pr
+		JOIN posts p ON p.id = pr.post_id
+		WHERE p.author=$1`, uid).Scan(&cheers)
 
 	var streak int
 	_ = s.Pool.QueryRow(ctx, `
