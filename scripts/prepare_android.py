@@ -289,33 +289,40 @@ import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.widget.RemoteViews
 
-/** 桌面小组件：纯 Android SDK，不引任何 Flutter 插件，点击直达 App。 */
+/** 桌面小组件：纯 Android SDK，不引任何 Flutter 插件，点击直达 App。
+ *  资源 id 用 getIdentifier 动态取，避免 Kotlin package 与
+ *  Android namespace / R 类包名不一致导致的 Unresolved reference R。 */
 class StarvenWidget : AppWidgetProvider() {
     override fun onUpdate(
         context: Context,
         manager: AppWidgetManager,
         ids: IntArray
     ) {
+        val pkg = context.packageName
+        val layoutId = context.resources.getIdentifier("starven_widget", "layout", pkg)
+        if (layoutId == 0) return
+        val titleId = context.resources.getIdentifier("widget_title", "id", pkg)
+        val lineId = context.resources.getIdentifier("widget_line", "id", pkg)
+        val rootId = context.resources.getIdentifier("widget_root", "id", pkg)
         for (id in ids) {
-            val views = RemoteViews(context.packageName, R.layout.starven_widget)
-            views.setTextViewText(R.id.widget_title, "流星")
-            views.setTextViewText(R.id.widget_line, "点开来签到 · 答今日一问")
-            val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            if (launch != null) {
+            val views = RemoteViews(pkg, layoutId)
+            if (titleId != 0) views.setTextViewText(titleId, "流星")
+            if (lineId != 0) views.setTextViewText(lineId, "点开来签到 · 答今日一问")
+            val launch = context.packageManager.getLaunchIntentForPackage(pkg)
+            if (launch != null && rootId != 0) {
                 val flags = if (android.os.Build.VERSION.SDK_INT >= 23) {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
                 } else {
                     PendingIntent.FLAG_UPDATE_CURRENT
                 }
                 val pi = PendingIntent.getActivity(context, 0, launch, flags)
-                views.setOnClickPendingIntent(R.id.widget_root, pi)
+                views.setOnClickPendingIntent(rootId, pi)
             }
             manager.updateAppWidget(id, views)
         }
     }
 }
 """
-
 
 def patch_widget() -> None:
     """桌面小组件：纯 Android SDK AppWidget，不引任何 Flutter 插件。
@@ -329,6 +336,13 @@ def patch_widget() -> None:
     kt_files = list(kotlin_root.rglob("MainActivity.kt")) if kotlin_root.exists() else []
     kt = kt_files[0].parent if kt_files else main / "kotlin/cn/starven"
     kt.mkdir(parents=True, exist_ok=True)
+    # Kotlin package 必须与 MainActivity 一致（Flutter 模板常是 cn.starven.starven）
+    pkg = "cn.starven.starven"
+    if kt_files:
+        found = re.search(r"^package\s+([\w.]+)", kt_files[0].read_text(encoding="utf-8"), re.M)
+        if found:
+            pkg = found.group(1)
+    kotlin_src = WIDGET_KOTLIN.replace("package cn.starven\n", "package " + pkg + "\n", 1)
 
     layout = main / "res/layout"
     drawable = main / "res/drawable"
@@ -340,15 +354,14 @@ def patch_widget() -> None:
         (layout / "starven_widget.xml").write_text(WIDGET_LAYOUT, encoding="utf-8")
         (drawable / "starven_widget_bg.xml").write_text(WIDGET_BG, encoding="utf-8")
         (xml_dir / "starven_widget_info.xml").write_text(WIDGET_INFO, encoding="utf-8")
-        (kt / "StarvenWidget.kt").write_text(WIDGET_KOTLIN, encoding="utf-8")
+        (kt / "StarvenWidget.kt").write_text(kotlin_src, encoding="utf-8")
 
     m = MANIFEST.read_text(encoding="utf-8")
     if "StarvenWidget" not in m:
         receiver = (
             '        <receiver\n'
-            '            android:name=".StarvenWidget"\n'
-            '            android:exported="true"\n'
-            '            android:label="流星">\n'
+            '            android:name="' + pkg + '.StarvenWidget"\n'
+            '            android:exported="true">\n'
             '            <intent-filter>\n'
             '                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />\n'
             '            </intent-filter>\n'
