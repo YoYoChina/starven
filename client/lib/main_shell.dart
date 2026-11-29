@@ -7,6 +7,7 @@ import 'feed_page.dart';
 import 'conversation_list_page.dart';
 import 'profile_page.dart';
 import 'extras.dart';
+import 'permissions.dart';
 
 class MainShell extends StatefulWidget {
   final AppState state;
@@ -18,6 +19,15 @@ class MainShell extends StatefulWidget {
 
 class _MainShellState extends State<MainShell> {
   int _index = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    // 进 App 后统一弹系统授权框：麦克风 / 定位 / 通知 / 相册
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      AppPermissions.requestAll();
+    });
+  }
 
   // 第一版把「今日一问」占了主导航，聊天和我反而要靠边。
   // 流星改为：聊天 / 动态 / 我；今日一问收进动态页顶部运营位，不隐藏。

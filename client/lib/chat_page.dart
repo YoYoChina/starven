@@ -5,11 +5,14 @@ import 'package:image_picker/image_picker.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:audioplayers/audioplayers.dart';
 import 'api.dart';
+import 'avatar_view.dart';
+import 'notifications.dart';
 import 'state.dart';
 import 'theme.dart';
 import 'glass.dart';
 import 'scale.dart';
 import 'media_upload.dart';
+import 'avatar_download.dart';
 import 'emoji_panel.dart';
 import 'file_stream.dart';
 import 'call_page.dart';
@@ -58,6 +61,7 @@ class _ChatPageState extends State<ChatPage> {
   @override
   void initState() {
     super.initState();
+    AppNotifications.setActiveConv(widget.convId);
     _uploader = MediaUploader(widget.state.api);
     _transfer = LiveFileTransfer(widget.state.socket, widget.convId);
     _incoming = IncomingFiles(widget.state.socket, widget.convId);
@@ -83,6 +87,7 @@ class _ChatPageState extends State<ChatPage> {
     _scroll.dispose();
     _player.dispose();
     super.dispose();
+    AppNotifications.setActiveConv(null);
   }
 
   void _onFrame(Map<String, dynamic> m) {
@@ -547,13 +552,55 @@ class _ChatPageState extends State<ChatPage> {
         ),
       );
 
+  void _previewAvatar(String url, String name) {
+    if (url.trim().isEmpty) return;
+    showDialog<void>(
+      context: context,
+      builder: (c) => AlertDialog(
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.network(url, width: 200, height: 200, fit: BoxFit.cover),
+            const SizedBox(height: 10),
+            Text(name, style: const TextStyle(fontSize: 13)),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c), child: const Text('关闭')),
+          TextButton(
+            onPressed: () async {
+              try {
+                final path = await AvatarDownloader.saveFromUrl(url, name);
+                if (c.mounted) Navigator.pop(c);
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('头像已保存到 $path')),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('保存失败：$e')),
+                  );
+                }
+              }
+            },
+            child: const Text('下载保存'),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _bubble(Map<String, dynamic> m, double k) {
     final s = widget.state;
     final mine = m['sender']?.toString() == s.userId;
+    // 修复：名字必须以消息真实发送者为准，自己的消息统一显示「我」
     final rawName = m['sender_name']?.toString() ?? '';
-    final name = rawName.isNotEmpty
-        ? (mine ? '我 · $rawName' : rawName)
-        : (mine ? '我 · ${s.nickname ?? '我'}' : '伙伴');
+    final name = mine
+        ? ((rawName.isNotEmpty && rawName != s.nickname) ? '我 · $rawName' : '我')
+        : (rawName.isNotEmpty ? rawName : '伙伴');
+    final otherAvatar = mine ? s.avatarUrl : (m['sender_avatar']?.toString() ?? '');
     final recalled = m['recalled'] == true;
     final type = m['type']?.toString() ?? 'text';
     final p = (m['payload'] is Map)
@@ -586,18 +633,10 @@ class _ChatPageState extends State<ChatPage> {
       body = _voiceBody(p, k, mine);
     }
 
-    final avatar = Container(
-      width: sc(34, k),
-      height: sc(34, k),
-      decoration: BoxDecoration(
-        color: mine
-            ? SColors.gold.withValues(alpha: 0.18)
-            : Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(sc(10, k)),
-      ),
-      alignment: Alignment.center,
-      child: Text(mine ? s.avatarEmoji : '🌠',
-          style: TextStyle(fontSize: sc(17, k))),
+    final avatar = GestureDetector(
+      onTap: () => _previewAvatar(otherAvatar, name),
+      child: avatarView(s, otherAvatar, sc(34, k), k,
+          fallback: mine ? s.avatarEmoji : (rawName.isNotEmpty ? rawName.substring(0, 1) : '🌠')),
     );
 
     final ts = m['created_at']?.toString() ?? '';
@@ -621,7 +660,7 @@ class _ChatPageState extends State<ChatPage> {
                     ? CrossAxisAlignment.end
                     : CrossAxisAlignment.start,
                 children: [
-                  if (!mine && widget.type == 'group')
+                  if (!mine)
                     Padding(
                       padding: EdgeInsets.only(
                           left: sc(3, k), bottom: sc(3, k)),

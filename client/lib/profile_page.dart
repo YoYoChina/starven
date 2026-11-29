@@ -9,6 +9,9 @@ import 'scale.dart';
 import 'member_page.dart';
 import 'extras.dart';
 
+import 'avatar_view.dart';
+import 'avatar_upload.dart';
+import 'permissions.dart';
 class ProfilePage extends StatefulWidget {
   final AppState state;
   const ProfilePage({super.key, required this.state});
@@ -130,6 +133,31 @@ class _ProfilePageState extends State<ProfilePage> {
     }
   }
 
+  bool _uploadingAvatar = false;
+
+  Future<void> _pickAvatarPhoto() async {
+    if (_uploadingAvatar) return;
+    final granted = await AppPermissions.ensureMicrophoneStorage();
+    if (!granted && mounted) {
+      AppPermissions.showDeniedHint(context, '读取相册');
+      return;
+    }
+    try {
+      final picker = ImagePicker();
+      final x = await picker.pickImage(
+          source: ImageSource.gallery, maxWidth: 1024, maxHeight: 1024, imageQuality: 85);
+      if (x == null || !mounted) return;
+      setState(() => _uploadingAvatar = true);
+      final url = await AvatarUploader.uploadAndBind(widget.state.api, x.path);
+      await widget.state.setAvatar(url: url.isEmpty ? null : url);
+      if (mounted) _toast('头像已更新');
+    } catch (e) {
+      if (mounted) _toast('头像上传失败：$e');
+    } finally {
+      if (mounted) setState(() => _uploadingAvatar = false);
+    }
+  }
+
   void _avatarSheet() {
     final k = widget.state.uiScale;
     showModalBottomSheet(
@@ -143,8 +171,26 @@ class _ProfilePageState extends State<ProfilePage> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('换一个形象',
-                style: TextStyle(fontSize: 16, color: SColors.gold)),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('换一个形象',
+                    style: TextStyle(fontSize: 16, color: SColors.gold)),
+                TextButton.icon(
+                  onPressed: _uploadingAvatar
+                      ? null
+                      : () {
+                          Navigator.pop(context);
+                          _pickAvatarPhoto();
+                        },
+                  icon: _uploadingAvatar
+                      ? SizedBox(width: 14, height: 14,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.photo_outlined, size: 16),
+                  label: Text(_uploadingAvatar ? '上传中…' : '上传头像照片'),
+                ),
+              ],
+            ),
             SizedBox(height: sc(14, k)),
             Wrap(
               spacing: 10,
@@ -234,8 +280,14 @@ class _ProfilePageState extends State<ProfilePage> {
                             blurRadius: 12),
                     ],
                   ),
-                  child: Text(s.avatarEmoji,
-                      style: TextStyle(fontSize: sc(28, k))),
+                  child: ClipOval(
+                    child: s.avatarUrl.isNotEmpty
+                        ? Image.network(s.avatarUrl,
+                            width: sc(58, k), height: sc(58, k), fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) =>
+                                Text(s.avatarEmoji, style: TextStyle(fontSize: sc(28, k))))
+                        : Text(s.avatarEmoji, style: TextStyle(fontSize: sc(28, k))),
+                  ),
                 ),
               ),
               SizedBox(width: sc(14, k)),

@@ -30,6 +30,22 @@ PERMISSIONS = (
     '    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO"/>\n'
     '    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"'
     ' android:maxSdkVersion="32"/>\n'
+    '    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"'
+    ' android:maxSdkVersion="29"/>\n'
+    # 定位（位置共享）
+    '    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>\n'
+    '    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>\n'
+    # 通知（Android 13+）
+    '    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>\n'
+    # 头像拍照
+    '    <uses-permission android:name="android.permission.CAMERA"/>\n'
+    # 语音通话/音频
+    '    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>\n'
+    '    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>\n'
+    # 通知震动
+    '    <uses-permission android:name="android.permission.VIBRATE"/>\n'
+    # 前台服务（后台保活收消息）
+    '    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>\n'
 )
 
 # 匹配 compileSdk / compileSdkVersion 后面的数字或 flutter.compileSdkVersion

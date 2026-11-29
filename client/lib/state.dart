@@ -23,6 +23,7 @@ class AppState extends ChangeNotifier {
   double uiScale = kDefaultUiScale;
   String avatarEmoji = kAvatarEmojis.first;
   String avatarFrame = kAvatarFrames.first;
+  String avatarUrl = ''; // 自定义头像直链（空=用 emoji 形象）
   int accentValue = 0xFFE8B25C;
 
   bool _ready = false;
@@ -41,11 +42,12 @@ class AppState extends ChangeNotifier {
     uiScale = clampScale(sp.getDouble('ui_scale') ?? kDefaultUiScale);
     avatarEmoji = sp.getString('avatar_emoji') ?? kAvatarEmojis.first;
     avatarFrame = sp.getString('avatar_frame') ?? kAvatarFrames.first;
+    avatarUrl = sp.getString('avatar_url') ?? '';
     accentValue = sp.getInt('accent') ?? 0xFFE8B25C;
     SColors.applyAccent(Color(accentValue));
     api.token = token;
     _ready = true;
-    if (loggedIn) socket.connect(token!);
+    if (loggedIn) { socket.connect(token!); refreshAvatar(); }
     notifyListeners();
   }
 
@@ -67,8 +69,19 @@ class AppState extends ChangeNotifier {
     await sp.setString('user_id', userId ?? '');
     await sp.setString('starven_id', starvenId ?? '');
     await sp.setString('nickname', nickname ?? '');
-    if (token != null) socket.connect(token!);
+    if (token != null) { socket.connect(token!); refreshAvatar(); }
     notifyListeners();
+  }
+
+  Future<void> refreshAvatar() async {
+    try {
+      final d = await api.get('/me/avatar') as Map<String, dynamic>;
+      final u = d['avatar_url']?.toString() ?? '';
+      avatarUrl = u;
+      final sp = await SharedPreferences.getInstance();
+      await sp.setString('avatar_url', u);
+      notifyListeners();
+    } catch (_) {}
   }
 
   Future<void> setProfile({String? name}) async {
@@ -85,12 +98,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> setAvatar({String? emoji, String? frame}) async {
+  Future<void> setAvatar({String? emoji, String? frame, String? url}) async {
+    if (url != null) avatarUrl = url;
     if (emoji != null) avatarEmoji = emoji;
     if (frame != null) avatarFrame = frame;
     final sp = await SharedPreferences.getInstance();
     if (emoji != null) await sp.setString('avatar_emoji', emoji);
     if (frame != null) await sp.setString('avatar_frame', frame);
+    if (url != null) await sp.setString('avatar_url', url);
     notifyListeners();
   }
 
