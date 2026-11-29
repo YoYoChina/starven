@@ -19,6 +19,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
       - uses: actions/setup-python@v5
         with:
@@ -43,8 +45,7 @@ jobs:
           rm -rf "${{ github.workspace }}/client/android"
           cp -r app/android "${{ github.workspace }}/client/android"
 
-      # 加 INTERNET 权限、release 用 debug 签名（无需 keystore 即可安装）。
-      # 需要正式签名时按 README 配置 secrets。
+      # 加 INTERNET / 录音 / 选图权限、minSdk 23、release 用 debug 签名。
       - name: Patch Android config
         run: python3 scripts/prepare_android.py
 
@@ -57,10 +58,39 @@ jobs:
         run: flutter analyze --no-fatal-infos --no-fatal-warnings || true
 
       - name: Build release APK
+        id: build
         working-directory: client
-        run: >
-          flutter build apk --release
-          --dart-define=STARVEN_BASE=${{ inputs.server_base || 'https://m.starven.cn' }}
+        shell: bash
+        run: |
+          set -o pipefail
+          flutter build apk --release \
+            --dart-define=STARVEN_BASE=${{ inputs.server_base || 'https://m.starven.cn' }} \
+            2>&1 | tee /tmp/starven-build.log
+
+      # 构建失败时把完整日志推到 ci-logs 分支，方便不登录 Actions 也能读到报错。
+      - name: Publish build log on failure
+        if: failure() && steps.build.outcome == 'failure'
+        shell: bash
+        run: |
+          mkdir -p ci-logs
+          if [ -f /tmp/starven-build.log ]; then
+            cp /tmp/starven-build.log ci-logs/build.log
+          else
+            echo "build step produced no log" > ci-logs/build.log
+          fi
+          git config user.email "ci@starven.cn"
+          git config user.name "starven-ci"
+          git checkout -B ci-logs
+          git add -f ci-logs/build.log
+          git commit -m "ci: build log for ${{ github.sha }}" || true
+          git push -f origin ci-logs || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: starven-build-log
+          path: /tmp/starven-build.log
+          if-no-files-found: ignore
 
       - uses: actions/upload-artifact@v4
         with:
